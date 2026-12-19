@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tag test · {{ v.plan.journey }} · {{ v.platform }}</title>
+{% include "_style.html" %}
+</head>
+<body>
+<main>
+  {% if back_link %}<p><a href="{{ back_link }}">← Test another file</a></p>{% endif %}
+  <h1>{{ v.plan.journey }}: tag test</h1>
+  <div class="meta">
+    Platform <b>{{ v.platform }}</b> · Capture {{ capture or "-" }} ·
+    Plan owner {{ v.plan.owner or "-" }} · Generated {{ generated }}
+  </div>
+
+  {% if v.passed %}
+    <div class="verdict s-pass">✓ Passed: every planned event fired correctly</div>
+  {% else %}
+    <div class="verdict s-fail">✗ Failed: {{ counts.errors }} error{{ "s" if counts.errors != 1 }} to fix</div>
+  {% endif %}
+
+  <div class="tiles">
+    <div class="tile"><div class="n">{{ counts.planned }}</div><div class="l">Planned events</div></div>
+    <div class="tile"><div class="n">{{ counts.passed }}</div><div class="l">✓ Passed</div></div>
+    <div class="tile"><div class="n">{{ counts.failed }}</div><div class="l">✗ Failed</div></div>
+    <div class="tile"><div class="n">{{ counts.missing }}</div><div class="l">! Missing</div></div>
+    <div class="tile"><div class="n">{{ counts.warnings }}</div><div class="l">Warnings</div></div>
+    <div class="tile"><div class="n">{{ counts.events }}</div><div class="l">Events captured</div></div>
+  </div>
+
+  {% if v.plan.warnings %}
+  <h2>Plan warnings</h2>
+  <ul>{% for w in v.plan.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  <h2>Coverage: planned events</h2>
+  <table>
+    <thead><tr><th>Status</th><th>Event</th><th>Fired</th><th>Problems</th></tr></thead>
+    <tbody>
+    {% for c in v.coverage %}
+      <tr>
+        <td><span class="chip s-{{ c.status }}">{{ icons[c.status] }} {{ c.status|capitalize }}</span></td>
+        <td><code>{{ c.rule.name }}</code><div class="meta">{{ c.rule.description }}</div></td>
+        <td>{{ c.fired }}</td>
+        <td>
+          {% for f in v.findings if f.event == c.rule.name %}
+            <div class="issue {{ f.severity }}">{{ f.message }}</div>
+          {% else %}-{% endfor %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>All findings ({{ v.findings|length }})</h2>
+  {% if v.findings %}
+  <table>
+    <thead><tr><th>Severity</th><th>Check</th><th>Event</th><th>Time</th><th>Message</th></tr></thead>
+    <tbody>
+    {% for f in v.findings %}
+      <tr>
+        <td><span class="chip s-{{ f.severity }}">{{ icons[f.severity] }} {{ f.severity|capitalize }}</span></td>
+        <td><code>{{ f.check }}</code></td>
+        <td><code>{{ f.event }}</code></td>
+        <td>{{ f.time|clock }}</td>
+        <td>{{ f.message }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p>No problems found.</p>{% endif %}
+
+  <h2>Event timeline</h2>
+  <div class="toolbar"><label><input type="checkbox" id="hide-auto"> Hide automatic events</label></div>
+  <table id="timeline">
+    <thead><tr><th>Time</th><th>Status</th><th>Event</th><th>Page / screen</th><th>Parameters</th></tr></thead>
+    <tbody>
+    {% for r in v.results %}
+      <tr class="row-{{ r.status }}">
+        <td>{{ r.event.time|clock }}</td>
+        <td><span class="chip s-{{ r.status }}">{{ icons[r.status] }} {{ r.status|capitalize }}</span></td>
+        <td><code>{{ r.event.name }}</code></td>
+        <td>{{ r.event.page|truncate(60) }}</td>
+        <td class="params">
+          {% for k, val in r.event.params.items() if k not in v.common %}<code>{{ k }}={{ val }}</code>{% endfor %}
+          {% for item in r.event.items %}<code>item: {{ item.get("item_id", "") }} {{ item.get("item_name", "") }}</code>{% endfor %}
+          {% for f in r.findings %}<div class="issue {{ f.severity }}">{{ icons[f.severity] }} {{ f.message }}</div>{% endfor %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <footer>Made with tagcheck. Cookies, headers and tokens are removed when a capture is loaded.</footer>
+</main>
+<script>
+  document.getElementById("hide-auto").addEventListener("change", (e) => {
+    document.querySelectorAll("#timeline .row-automatic").forEach((row) => { row.hidden = e.target.checked; });
+  });
+</script>
+</body>
+</html>

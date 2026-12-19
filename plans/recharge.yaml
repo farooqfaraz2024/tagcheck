@@ -1,0 +1,75 @@
+journey: Prepaid recharge
+owner: Self-care squad
+# Test plan for the recharge journey on web and app.
+
+events:
+  view_recharge_plans:
+    description: Customer opened the list of recharge plans.
+    trigger: When the plan list has loaded.
+    platforms: [android, ios, web]
+    added_in: 1.0.0
+    parameters:
+      customer_type:
+        type: string
+        required: true
+        allowed: [prepaid, postpaid]
+
+  select_recharge_plan:
+    description: Customer chose a recharge plan.
+    trigger: Tap or click on a plan card.
+    platforms: [android, ios, web]
+    added_in: 1.0.0
+    parameters:
+      item_id:
+        type: string
+        required: true
+        pattern: "^RCH-[0-9]{3}$"
+        example: RCH-025
+      value:
+        type: number
+        required: true
+        min: 5
+        max: 1000
+      currency:
+        type: string
+        required: true
+        pattern: "^[A-Z]{3}$"
+        example: AED
+
+  add_payment_info:
+    description: Customer chose a payment method.
+    trigger: When the payment method is confirmed.
+    platforms: [android, ios, web]
+    added_in: 1.0.0
+    parameters:
+      payment_type:
+        type: string
+        required: true
+        allowed: [card, apple_pay, google_pay, wallet]
+
+  purchase:
+    description: Recharge payment succeeded.
+    trigger: When the success screen is shown.
+    platforms: [android, ios, web]
+    added_in: 1.0.0
+    parameters:
+      transaction_id:
+        type: string
+        required: true
+        pattern: "^T[0-9]{8}$"
+        example: T20261219
+      value:
+        type: number
+        required: true
+        min: 5
+        max: 1000
+      currency:
+        type: string
+        required: true
+        pattern: "^[A-Z]{3}$"
+        example: AED
+      payment_type:
+        type: string
+        required: false
+        allowed: [card, apple_pay, google_pay, wallet]
+        

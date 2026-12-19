@@ -1,0 +1,10 @@
+12-19 10:15:00.010  4321  4321 I FA      : App measurement initialized, version: 133000
+12-19 10:15:00.512  4321  4402 V FA-SVC  : Setting user property: customer_type, prepaid
+12-19 10:15:01.120  4321  4390 V FA      : Logging event (FE): screen_view(_vs), Bundle[{ga_event_origin(_o)=auto, ga_screen(_sn)=RechargePlans, ga_screen_class(_sc)=RechargeActivity}]
+12-19 10:15:01.180  4321  4402 V FA-SVC  : Logging event: origin=auto,name=screen_view(_vs),params=Bundle[{ga_event_origin(_o)=auto, ga_screen(_sn)=RechargePlans, ga_screen_class(_sc)=RechargeActivity}]
+12-19 10:15:01.240  4321  4402 V FA-SVC  : Logging event: origin=app,name=view_recharge_plans,params=Bundle[{ga_event_origin(_o)=app, ga_screen(_sn)=RechargePlans, customer_type=prepaid}]
+12-19 10:15:09.875  4321  4402 V FA-SVC  : Logging event: origin=app,name=select_recharge_plan,params=Bundle[{ga_event_origin(_o)=app, ga_screen(_sn)=RechargePlans, item_id=rch-25, value(_v)=25.0, currency(_c)=AED}]
+12-19 10:15:14.302  4321  4402 V FA-SVC  : Logging event: origin=auto,name=screen_view(_vs),params=Bundle[{ga_event_origin(_o)=auto, ga_screen(_sn)=Payment, ga_screen_class(_sc)=PaymentActivity}]
+12-19 10:15:31.660  4321  4402 V FA-SVC  : Logging event: origin=auto,name=screen_view(_vs),params=Bundle[{ga_event_origin(_o)=auto, ga_screen(_sn)=RechargeSuccess, ga_screen_class(_sc)=SuccessActivity}]
+12-19 10:15:31.702  4321  4402 V FA-SVC  : Logging event: origin=app,name=purchase,params=Bundle[{ga_event_origin(_o)=app, ga_screen(_sn)=RechargeSuccess, transaction_id=T20261219, value(_v)=25.0, payment_type=card, items=[Bundle[{item_id=RCH-025, item_name=Recharge 25, price=25.0, quantity=1}]]}]
+12-19 10:15:31.950  4321  4402 V FA-SVC  : Logging event: origin=app,name=recharge_done,params=Bundle[{ga_event_origin(_o)=app, ga_screen(_sn)=RechargeSuccess, amount=25}]

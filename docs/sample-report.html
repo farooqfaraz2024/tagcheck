@@ -1,0 +1,113 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tagcheck report 19 Dec 2026, 05:10</title><style>
+  :root {
+    --ink: #1f2328; --muted: #656d76; --line: #d8dee4; --bg: #f6f8fa; --card: #fff;
+    --accent: #0969da; --accent-bg: #ddf4ff;
+    --pass: #1a7f37; --pass-bg: #dafbe1;
+    --fail: #cf222e; --fail-bg: #ffebe9;
+    --warn: #9a6700; --warn-bg: #fff8c5;
+    --info: #57606a; --info-bg: #eaeef2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 36px 0 12px; }
+  a { color: var(--accent); }
+  .meta { color: var(--muted); font-size: 13px; }
+  .verdict { display: inline-block; margin-top: 16px; padding: 6px 14px; border-radius: 6px; font-weight: 600; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 20px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .tile .n { font-size: 28px; font-weight: 600; }
+  .tile .l { color: var(--muted); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--bg); font-size: 13px; color: var(--muted); }
+  td { overflow-wrap: anywhere; }
+  td.nowrap { white-space: nowrap; overflow-wrap: normal; }
+  .kv td:first-child { width: 200px; color: var(--muted); }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .s-pass { background: var(--pass-bg); color: var(--pass); }
+  .s-fail, .s-missing, .s-error { background: var(--fail-bg); color: var(--fail); }
+  .s-unplanned, .s-warning { background: var(--warn-bg); color: var(--warn); }
+  .s-automatic { background: var(--info-bg); color: var(--info); }
+  code { font: 12px ui-monospace, Menlo, Consolas, monospace; background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+  .params code { display: inline-block; margin: 0 4px 4px 0; }
+  .param { display: block; margin: 0 0 4px; }
+  .param .t { color: var(--muted); font-size: 12px; }
+  .mixed { color: var(--warn); font-weight: 600; }
+  .issue { font-size: 13px; color: var(--fail); }
+  .issue.warning { color: var(--warn); }
+  .toolbar { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; color: var(--muted); }
+  input[type=search] { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; width: 280px; }
+  hr { border: 0; border-top: 2px solid var(--line); margin: 48px 0; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12px; }
+</style></head><body><main><h2>Files in this run</h2><table><thead><tr><th>File</th><th>Type</th><th>Platform</th><th>Result</th></tr></thead><tbody><tr><td><a href="#report-0" data-tab="0">recharge_web.har</a></td><td>HAR</td><td>web</td><td><span class="chip s-fail">✗ Fail</span> 2 errors</td></tr><tr><td><a href="#report-1" data-tab="1">recharge_web_fixed.har</a></td><td>HAR</td><td>web</td><td><span class="chip s-pass">✓ Pass</span></td></tr><tr><td><a href="#report-2" data-tab="2">recharge_android.log</a></td><td>logcat</td><td>android</td><td><span class="chip s-fail">✗ Fail</span> 3 errors</td></tr></tbody></table><hr><section class="report" id="report-0">
+    <h1>Prepaid recharge: tag test</h1>
+    <div class="meta">Platform <b>web</b> · Capture recharge_web.har (HAR) · Plan owner Self-care squad · Generated 19 Dec 2026, 05:10</div>
+    <div class="verdict s-fail">✗ Failed: 2 errors to fix</div>
+    <div class="tiles">
+      <div class="tile"><div class="n">4</div><div class="l">Planned events</div></div>
+      <div class="tile"><div class="n">2</div><div class="l">✓ Passed</div></div>
+      <div class="tile"><div class="n">2</div><div class="l">✗ Failed</div></div>
+      <div class="tile"><div class="n">0</div><div class="l">! Missing</div></div>
+      <div class="tile"><div class="n">1</div><div class="l">Warnings</div></div>
+      <div class="tile"><div class="n">8</div><div class="l">Events captured</div></div>
+    </div>
+    
+    <h2>Coverage: planned events</h2>
+    <table><thead><tr><th>Status</th><th>Event</th><th>Fired</th><th>Problems</th></tr></thead><tbody><tr><td><span class="chip s-pass">✓ Pass</span></td><td><code>view_recharge_plans</code><div class="meta">Customer opened the list of recharge plans.</div></td><td>1</td><td>-</td></tr><tr><td><span class="chip s-fail">✗ Fail</span></td><td><code>select_recharge_plan</code><div class="meta">Customer chose a recharge plan.</div></td><td>1</td><td><div class="issue error">value: sent as text (&#39;25&#39;); the plan says number</div></td></tr><tr><td><span class="chip s-fail">✗ Fail</span></td><td><code>add_payment_info</code><div class="meta">Customer chose a payment method.</div></td><td>1</td><td><div class="issue error">payment_type: &#39;credit_card&#39; is not one of [&#39;card&#39;, &#39;apple_pay&#39;, &#39;google_pay&#39;, &#39;wallet&#39;]</div></td></tr><tr><td><span class="chip s-pass">✓ Pass</span></td><td><code>purchase</code><div class="meta">Recharge payment succeeded.</div></td><td>2</td><td><div class="issue warning">identical event fired twice within 2 seconds (double tagging?)</div></td></tr></tbody></table>
+    <h2>All findings (3)</h2><table><thead><tr><th>Severity</th><th>Check</th><th>Event</th><th>Time</th><th>Message</th></tr></thead><tbody><tr><td><span class="chip s-error">✗ Error</span></td><td><code>wrong_type</code></td><td class="nowrap"><code>select_recharge_plan</code></td><td class="nowrap">14:00:08</td><td>value: sent as text (&#39;25&#39;); the plan says number</td></tr><tr><td><span class="chip s-error">✗ Error</span></td><td><code>not_allowed</code></td><td class="nowrap"><code>add_payment_info</code></td><td class="nowrap">14:00:20</td><td>payment_type: &#39;credit_card&#39; is not one of [&#39;card&#39;, &#39;apple_pay&#39;, &#39;google_pay&#39;, &#39;wallet&#39;]</td></tr><tr><td><span class="chip s-warning">! Warning</span></td><td><code>duplicate</code></td><td class="nowrap"><code>purchase</code></td><td class="nowrap">14:00:31</td><td>identical event fired twice within 2 seconds (double tagging?)</td></tr></tbody></table>
+    <h2>Event timeline</h2><div class="toolbar"><input type="search" class="tl-search" placeholder="Filter by event, page or value">
+    <label><input type="checkbox" class="tl-auto"> Hide automatic events</label></div>
+    <table class="timeline"><thead><tr><th>Time</th><th>Status</th><th>Event</th><th>Page / screen</th><th>Parameters</th></tr></thead><tbody><tr class="row-automatic"><td class="nowrap">14:00:01</td><td><span class="chip s-automatic">· Automatic</span></td><td class="nowrap"><code>page_view</code></td><td>https://www.example-telecom.com/recharge</td><td class="params"></td></tr><tr class="row-pass"><td class="nowrap">14:00:01</td><td><span class="chip s-pass">✓ Pass</span></td><td class="nowrap"><code>view_recharge_plans</code></td><td>https://www.example-telecom.com/recharge</td><td class="params"><code>customer_type=prepaid</code></td></tr><tr class="row-fail"><td class="nowrap">14:00:08</td><td><span class="chip s-fail">✗ Fail</span></td><td class="nowrap"><code>select_recharge_plan</code></td><td>https://www.example-telecom.com/recharge</td><td class="params"><code>item_id=RCH-025</code><code>value=25</code><code>currency=AED</code><div class="issue error">✗ value: sent as text (&#39;25&#39;); the plan says number</div></td></tr><tr class="row-automatic"><td class="nowrap">14:00:15</td><td><span class="chip s-automatic">· Automatic</span></td><td class="nowrap"><code>page_view</code></td><td>https://www.example-telecom.com/recharge/payment</td><td class="params"></td></tr><tr class="row-fail"><td class="nowrap">14:00:20</td><td><span class="chip s-fail">✗ Fail</span></td><td class="nowrap"><code>add_payment_info</code></td><td>https://www.example-telecom.com/recharge/payment</td><td class="params"><code>payment_type=credit_card</code><div class="issue error">✗ payment_type: &#39;credit_card&#39; is not one of [&#39;card&#39;, &#39;apple_pay&#39;, &#39;google_pay&#39;, &#39;wallet&#39;]</div></td></tr><tr class="row-automatic"><td class="nowrap">14:00:30</td><td><span class="chip s-automatic">· Automatic</span></td><td class="nowrap"><code>page_view</code></td><td>https://www.example-telecom.com/recharge/success</td><td class="params"></td></tr><tr class="row-pass"><td class="nowrap">14:00:31</td><td><span class="chip s-pass">✓ Pass</span></td><td class="nowrap"><code>purchase</code></td><td>https://www.example-telecom.com/recharge/success</td><td class="params"><code>transaction_id=T20261219</code><code>value=25</code><code>currency=AED</code><code>payment_type=card</code><code>item: RCH-025 Recharge 25 25</code></td></tr><tr class="row-pass"><td class="nowrap">14:00:31</td><td><span class="chip s-pass">✓ Pass</span></td><td class="nowrap"><code>purchase</code></td><td>https://www.example-telecom.com/recharge/success</td><td class="params"><code>transaction_id=T20261219</code><code>value=25</code><code>currency=AED</code><code>payment_type=card</code><code>item: RCH-025 Recharge 25 25</code><div class="issue warning">! identical event fired twice within 2 seconds (double tagging?)</div></td></tr></tbody></table>
+  </section><hr><section class="report" id="report-1">
+    <h1>Prepaid recharge: tag test</h1>
+    <div class="meta">Platform <b>web</b> · Capture recharge_web_fixed.har (HAR) · Plan owner Self-care squad · Generated 19 Dec 2026, 05:10</div>
+    <div class="verdict s-pass">✓ Passed: every planned event fired correctly</div>
+    <div class="tiles">
+      <div class="tile"><div class="n">4</div><div class="l">Planned events</div></div>
+      <div class="tile"><div class="n">4</div><div class="l">✓ Passed</div></div>
+      <div class="tile"><div class="n">0</div><div class="l">✗ Failed</div></div>
+      <div class="tile"><div class="n">0</div><div class="l">! Missing</div></div>
+      <div class="tile"><div class="n">0</div><div class="l">Warnings</div></div>
+      <div class="tile"><div class="n">7</div><div class="l">Events captured</div></div>
+    </div>
+    
+    <h2>Coverage: planned events</h2>
+    <table><thead><tr><th>Status</th><th>Event</th><th>Fired</th><th>Problems</th></tr></thead><tbody><tr><td><span class="chip s-pass">✓ Pass</span></td><td><code>view_recharge_plans</code><div class="meta">Customer opened the list of recharge plans.</div></td><td>1</td><td>-</td></tr><tr><td><span class="chip s-pass">✓ Pass</span></td><td><code>select_recharge_plan</code><div class="meta">Customer chose a recharge plan.</div></td><td>1</td><td>-</td></tr><tr><td><span class="chip s-pass">✓ Pass</span></td><td><code>add_payment_info</code><div class="meta">Customer chose a payment method.</div></td><td>1</td><td>-</td></tr><tr><td><span class="chip s-pass">✓ Pass</span></td><td><code>purchase</code><div class="meta">Recharge payment succeeded.</div></td><td>1</td><td>-</td></tr></tbody></table>
+    <h2>All findings (0)</h2><p>No problems found.</p>
+    <h2>Event timeline</h2><div class="toolbar"><input type="search" class="tl-search" placeholder="Filter by event, page or value">
+    <label><input type="checkbox" class="tl-auto"> Hide automatic events</label></div>
+    <table class="timeline"><thead><tr><th>Time</th><th>Status</th><th>Event</th><th>Page / screen</th><th>Parameters</th></tr></thead><tbody><tr class="row-automatic"><td class="nowrap">14:00:01</td><td><span class="chip s-automatic">· Automatic</span></td><td class="nowrap"><code>page_view</code></td><td>https://www.example-telecom.com/recharge</td><td class="params"></td></tr><tr class="row-pass"><td class="nowrap">14:00:01</td><td><span class="chip s-pass">✓ Pass</span></td><td class="nowrap"><code>view_recharge_plans</code></td><td>https://www.example-telecom.com/recharge</td><td class="params"><code>customer_type=prepaid</code></td></tr><tr class="row-pass"><td class="nowrap">14:00:08</td><td><span class="chip s-pass">✓ Pass</span></td><td class="nowrap"><code>select_recharge_plan</code></td><td>https://www.example-telecom.com/recharge</td><td class="params"><code>item_id=RCH-025</code><code>value=25</code><code>currency=AED</code></td></tr><tr class="row-automatic"><td class="nowrap">14:00:15</td><td><span class="chip s-automatic">· Automatic</span></td><td class="nowrap"><code>page_view</code></td><td>https://www.example-telecom.com/recharge/payment</td><td class="params"></td></tr><tr class="row-pass"><td class="nowrap">14:00:20</td><td><span class="chip s-pass">✓ Pass</span></td><td class="nowrap"><code>add_payment_info</code></td><td>https://www.example-telecom.com/recharge/payment</td><td class="params"><code>payment_type=card</code></td></tr><tr class="row-automatic"><td class="nowrap">14:00:30</td><td><span class="chip s-automatic">· Automatic</span></td><td class="nowrap"><code>page_view</code></td><td>https://www.example-telecom.com/recharge/success</td><td class="params"></td></tr><tr class="row-pass"><td class="nowrap">14:00:31</td><td><span class="chip s-pass">✓ Pass</span></td><td class="nowrap"><code>purchase</code></td><td>https://www.example-telecom.com/recharge/success</td><td class="params"><code>transaction_id=T20261219</code><code>value=25</code><code>currency=AED</code><code>payment_type=card</code><code>item: RCH-025 Recharge 25 25</code></td></tr></tbody></table>
+  </section><hr><section class="report" id="report-2">
+    <h1>Prepaid recharge: tag test</h1>
+    <div class="meta">Platform <b>android</b> · Capture recharge_android.log (logcat) · Plan owner Self-care squad · Generated 19 Dec 2026, 05:10</div>
+    <div class="verdict s-fail">✗ Failed: 3 errors to fix</div>
+    <div class="tiles">
+      <div class="tile"><div class="n">4</div><div class="l">Planned events</div></div>
+      <div class="tile"><div class="n">1</div><div class="l">✓ Passed</div></div>
+      <div class="tile"><div class="n">2</div><div class="l">✗ Failed</div></div>
+      <div class="tile"><div class="n">1</div><div class="l">! Missing</div></div>
+      <div class="tile"><div class="n">1</div><div class="l">Warnings</div></div>
+      <div class="tile"><div class="n">7</div><div class="l">Events captured</div></div>
+    </div>
+    
+    <h2>Coverage: planned events</h2>
+    <table><thead><tr><th>Status</th><th>Event</th><th>Fired</th><th>Problems</th></tr></thead><tbody><tr><td><span class="chip s-pass">✓ Pass</span></td><td><code>view_recharge_plans</code><div class="meta">Customer opened the list of recharge plans.</div></td><td>1</td><td>-</td></tr><tr><td><span class="chip s-fail">✗ Fail</span></td><td><code>select_recharge_plan</code><div class="meta">Customer chose a recharge plan.</div></td><td>1</td><td><div class="issue error">item_id: &#39;rch-25&#39; does not match ^RCH-[0-9]{3}$</div></td></tr><tr><td><span class="chip s-missing">! Missing</span></td><td><code>add_payment_info</code><div class="meta">Customer chose a payment method.</div></td><td>0</td><td><div class="issue error">planned for android but never fired: not built yet, or removed</div></td></tr><tr><td><span class="chip s-fail">✗ Fail</span></td><td><code>purchase</code><div class="meta">Recharge payment succeeded.</div></td><td>1</td><td><div class="issue error">required parameter &#39;currency&#39; was not sent</div></td></tr></tbody></table>
+    <h2>All findings (4)</h2><table><thead><tr><th>Severity</th><th>Check</th><th>Event</th><th>Time</th><th>Message</th></tr></thead><tbody><tr><td><span class="chip s-error">✗ Error</span></td><td><code>bad_format</code></td><td class="nowrap"><code>select_recharge_plan</code></td><td class="nowrap">10:15:09</td><td>item_id: &#39;rch-25&#39; does not match ^RCH-[0-9]{3}$</td></tr><tr><td><span class="chip s-error">✗ Error</span></td><td><code>missing_param</code></td><td class="nowrap"><code>purchase</code></td><td class="nowrap">10:15:31</td><td>required parameter &#39;currency&#39; was not sent</td></tr><tr><td><span class="chip s-warning">! Warning</span></td><td><code>unexpected_event</code></td><td class="nowrap"><code>recharge_done</code></td><td class="nowrap">10:15:31</td><td>event is not in the tracking plan</td></tr><tr><td><span class="chip s-error">✗ Error</span></td><td><code>missing_event</code></td><td class="nowrap"><code>add_payment_info</code></td><td class="nowrap"></td><td>planned for android but never fired: not built yet, or removed</td></tr></tbody></table>
+    <h2>Event timeline</h2><div class="toolbar"><input type="search" class="tl-search" placeholder="Filter by event, page or value">
+    <label><input type="checkbox" class="tl-auto"> Hide automatic events</label></div>
+    <table class="timeline"><thead><tr><th>Time</th><th>Status</th><th>Event</th><th>Page / screen</th><th>Parameters</th></tr></thead><tbody><tr class="row-automatic"><td class="nowrap">10:15:01</td><td><span class="chip s-automatic">· Automatic</span></td><td class="nowrap"><code>screen_view</code></td><td>RechargePlans</td><td class="params"></td></tr><tr class="row-pass"><td class="nowrap">10:15:01</td><td><span class="chip s-pass">✓ Pass</span></td><td class="nowrap"><code>view_recharge_plans</code></td><td>RechargePlans</td><td class="params"><code>customer_type=prepaid</code></td></tr><tr class="row-fail"><td class="nowrap">10:15:09</td><td><span class="chip s-fail">✗ Fail</span></td><td class="nowrap"><code>select_recharge_plan</code></td><td>RechargePlans</td><td class="params"><code>item_id=rch-25</code><code>value=25</code><code>currency=AED</code><div class="issue error">✗ item_id: &#39;rch-25&#39; does not match ^RCH-[0-9]{3}$</div></td></tr><tr class="row-automatic"><td class="nowrap">10:15:14</td><td><span class="chip s-automatic">· Automatic</span></td><td class="nowrap"><code>screen_view</code></td><td>Payment</td><td class="params"></td></tr><tr class="row-automatic"><td class="nowrap">10:15:31</td><td><span class="chip s-automatic">· Automatic</span></td><td class="nowrap"><code>screen_view</code></td><td>RechargeSuccess</td><td class="params"></td></tr><tr class="row-fail"><td class="nowrap">10:15:31</td><td><span class="chip s-fail">✗ Fail</span></td><td class="nowrap"><code>purchase</code></td><td>RechargeSuccess</td><td class="params"><code>transaction_id=T20261219</code><code>value=25</code><code>payment_type=card</code><code>item: RCH-025 Recharge 25 25</code><div class="issue error">✗ required parameter &#39;currency&#39; was not sent</div></td></tr><tr class="row-unplanned"><td class="nowrap">10:15:31</td><td><span class="chip s-unplanned">? Unplanned</span></td><td class="nowrap"><code>recharge_done</code></td><td>RechargeSuccess</td><td class="params"><code>amount=25</code><div class="issue warning">! event is not in the tracking plan</div></td></tr></tbody></table>
+  </section>
+<footer>Made with tagcheck. Cookies, headers and tokens were removed when the captures were loaded.</footer></main>
+<script>function onTimelineFilter(e) {
+  if (!e.target.matches(".tl-search, .tl-auto")) return;
+  const report = e.target.closest(".report");
+  const q = report.querySelector(".tl-search").value.toLowerCase();
+  const hideAuto = report.querySelector(".tl-auto").checked;
+  report.querySelectorAll(".timeline tbody tr").forEach((row) => {
+    row.hidden = (hideAuto && row.classList.contains("row-automatic")) || (q !== "" && !row.textContent.toLowerCase().includes(q));
+  });
+}
+document.addEventListener("input", onTimelineFilter); document.addEventListener("change", onTimelineFilter);</script></body></html>

@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tagcheck · GA4 and Firebase tag tester</title>
+<!--
+  tagcheck (browser version). One self-contained file: open it in Chrome, Edge,
+  Safari or Firefox. No installation, no server, no internet needed.
+  Captures are read inside this browser tab and never sent anywhere.
+-->
+<style id="report-css">
+  :root {
+    --ink: #1f2328; --muted: #656d76; --line: #d8dee4; --bg: #f6f8fa; --card: #fff;
+    --accent: #0969da; --accent-bg: #ddf4ff;
+    --pass: #1a7f37; --pass-bg: #dafbe1;
+    --fail: #cf222e; --fail-bg: #ffebe9;
+    --warn: #9a6700; --warn-bg: #fff8c5;
+    --info: #57606a; --info-bg: #eaeef2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 36px 0 12px; }
+  a { color: var(--accent); }
+  .meta { color: var(--muted); font-size: 13px; }
+  .verdict { display: inline-block; margin-top: 16px; padding: 6px 14px; border-radius: 6px; font-weight: 600; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 20px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .tile .n { font-size: 28px; font-weight: 600; }
+  .tile .l { color: var(--muted); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--bg); font-size: 13px; color: var(--muted); }
+  td { overflow-wrap: anywhere; }
+  td.nowrap { white-space: nowrap; overflow-wrap: normal; }
+  .kv td:first-child { width: 200px; color: var(--muted); }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .s-pass { background: var(--pass-bg); color: var(--pass); }
+  .s-fail, .s-missing, .s-error { background: var(--fail-bg); color: var(--fail); }
+  .s-unplanned, .s-warning { background: var(--warn-bg); color: var(--warn); }
+  .s-automatic { background: var(--info-bg); color: var(--info); }
+  code { font: 12px ui-monospace, Menlo, Consolas, monospace; background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+  .params code { display: inline-block; margin: 0 4px 4px 0; }
+  .param { display: block; margin: 0 0 4px; }
+  .param .t { color: var(--muted); font-size: 12px; }
+  .mixed { color: var(--warn); font-weight: 600; }
+  .issue { font-size: 13px; color: var(--fail); }
+  .issue.warning { color: var(--warn); }
+  .toolbar { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; color: var(--muted); }
+  input[type=search] { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; width: 280px; }
+  hr { border: 0; border-top: 2px solid var(--line); margin: 48px 0; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12px; }
+</style>
+<style>
+  .intro { margin-bottom: 24px; }
+  .intro .brand { font-size: 28px; font-weight: 700; margin: 0; color: var(--ink); }
+  .intro p { color: var(--muted); margin: 4px 0 0; font-size: 15px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 24px; max-width: 720px; }
+  .step { display: block; font-weight: 600; margin: 0 0 8px; font-size: 15px; }
+  .hint { color: var(--muted); font-size: 13px; margin: -4px 0 10px; }
+  section.block { margin-bottom: 24px; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mode { display: block; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; cursor: pointer; }
+  .mode:has(input:checked) { border-color: var(--accent); background: var(--accent-bg); }
+  .mode input { margin: 0 6px 0 0; }
+  .mode span { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 130px;
+          border: 2px dashed var(--line); border-radius: 10px; background: var(--bg); cursor: pointer; text-align: center; padding: 16px; }
+  .drop.small { min-height: 80px; }
+  .drop.over { border-color: var(--accent); background: var(--accent-bg); }
+  .drop .big { font-weight: 600; }
+  .drop .sub { font-size: 13px; color: var(--muted); }
+  .drop input { display: none; }
+  .chosen { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .file { background: var(--accent-bg); color: var(--accent); font-weight: 600; font-size: 13px; border-radius: 6px; padding: 3px 4px 3px 10px; }
+  .file button { border: 0; background: none; color: var(--accent); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 6px; }
+  .plan-chosen { margin-top: 8px; color: var(--accent); font-weight: 600; font-size: 13px; }
+  .actions { display: flex; gap: 10px; }
+  .primary { flex: 1; font: inherit; font-weight: 600; padding: 12px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+  .secondary { font: inherit; font-weight: 600; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); cursor: pointer; }
+  .link { font: inherit; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; text-decoration: underline; }
+  .alert { background: var(--fail-bg); color: var(--fail); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; max-width: 720px; }
+  .privacy { color: var(--muted); font-size: 13px; margin: 16px 0 0; }
+  .results-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .spacer { flex: 1; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 28px 0 20px; border-bottom: 1px solid var(--line); }
+  .tab { font: inherit; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--bg);
+         padding: 7px 14px; cursor: pointer; color: var(--muted); margin-bottom: -1px; }
+  .tab.on { background: var(--card); color: var(--ink); font-weight: 600; }
+  @media (max-width: 640px) { .modes { grid-template-columns: 1fr; } .results-bar { flex-wrap: wrap; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="intro">
+    <p class="brand">tagcheck</p>
+    <p>See which GA4 and Firebase tags a capture fires, or test them against your tracking plan.</p>
+  </div>
+
+  <div id="error" class="alert" hidden></div>
+
+  <div id="setup" class="card">
+    <section class="block">
+      <label class="step">1. What do you want?</label>
+      <div class="modes">
+        <label class="mode"><input type="radio" name="mode" value="inspect" checked>
+          <b>Show what fires</b><span>All events and parameters in the capture. No plan needed.</span></label>
+        <label class="mode"><input type="radio" name="mode" value="test">
+          <b>Test against plan</b><span>Compare with the YAML plan: pass, fail, missing.</span></label>
+      </div>
+    </section>
+
+    <section class="block">
+      <label class="step">2. Capture files</label>
+      <p class="hint">HAR from Chrome, Proxyman or Charles (web), and/or logcat files (Android app). You can add several.</p>
+      <label class="drop" id="drop">
+        <span class="big">Drop files here</span>
+        <span class="sub">or click to choose · .har, .log, .txt</span>
+        <input type="file" id="capture" accept=".har,.json,.log,.txt" multiple>
+      </label>
+      <div class="chosen" id="chosen"></div>
+    </section>
+
+    <section class="block" id="plan-section" hidden>
+      <label class="step">3. Tracking plan</label>
+      <p class="hint">The YAML plan, in the same format as tracking-plan-as-code.</p>
+      <label class="drop small" id="plan-drop">
+        <span class="big">Drop the plan here</span>
+        <span class="sub">or click to choose · .yaml, .yml</span>
+        <input type="file" id="plan-file" accept=".yaml,.yml">
+      </label>
+      <div class="plan-chosen" id="plan-chosen"></div>
+    </section>
+
+    <div class="actions">
+      <button type="button" class="primary" id="run">Show what fires</button>
+      <button type="button" class="secondary" id="demo">Load demo files</button>
+    </div>
+    <p class="privacy">Runs entirely in this browser tab: files are never uploaded anywhere.
+      Cookies, headers and tokens are removed when a capture is loaded.</p>
+  </div>
+
+  <div id="results" hidden></div>
+</main>
+
+<!-- js-yaml 4.3.3 (MIT licence, (c) Vitaly Puzrin), embedded so the page works offline -->
+<script>!function(e,t){"object"==typeof exports&&"undefined"!=typeof module?t(exports):"function"==typeof define&&define.amd?define(["exports"],t):t((e="undefined"!=typeof globalThis?globalThis:e||self).jsyaml={})}(this,function(e){"use strict";function t(e){return e&&e.__esModule&&Object.prototype.hasOwnProperty.call(e,"default")?e.default:e}var n,r,i,o,a,l,u,c,s,p,f,d,h,g,m,y,v,b,A,k,w,x,C,S,I,T,O,j,M,F,E,N,L,_,D,U,q,Y,K,R,H,B,P,W,$={},G={},Z={};function V(){if(n)return Z;function e(t){return(e="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(e){return typeof e}:function(e){return e&&"function"==typeof Symbol&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e})(t)}function t(e){return null==e}return n=1,Z.isNothing=t,Z.isObject=function(t){return"object"===e(t)&&null!==t},Z.toArray=function(e){return Array.isArray(e)?e:t(e)?[]:[e]},Z.repeat=function(e,t){for(var n="",r=0;r<t;r+=1)n+=e;return n},Z.isNegativeZero=function(e){return 0===e&&Number.NEGATIVE_INFINITY===1/e},Z.extend=function(e,t){if(t)for(var n=Object.keys(t),r=0,i=n.length;r<i;r+=1){var o=n[r];e[o]=t[o]}return e},Z}function J(){if(i)return r;function e(e,t){var n="",r=e.reason||"(unknown reason)";return e.mark?(e.mark.name&&(n+='in "'+e.mark.name+'" '),n+="("+(e.mark.line+1)+":"+(e.mark.column+1)+")",!t&&e.mark.snippet&&(n+="\n\n"+e.mark.snippet),r+" "+n):r}function t(t,n){Error.call(this),this.name="YAMLException",this.reason=t,this.mark=n,this.message=e(this,!1),Error.captureStackTrace?Error.captureStackTrace(this,this.constructor):this.stack=(new Error).stack||""}return i=1,t.prototype=Object.create(Error.prototype),t.prototype.constructor=t,t.prototype.toString=function(t){return this.name+": "+e(this,t)},r=t}function z(){if(u)return l;u=1;var e=J(),t=["kind","multi","resolve","construct","instanceOf","predicate","represent","representName","defaultStyle","styleAliases"],n=["scalar","sequence","mapping"];return l=function(r,i){var o,a;if(i=i||{},Object.keys(i).forEach(function(n){if(-1===t.indexOf(n))throw new e('Unknown option "'+n+'" is met in definition of "'+r+'" YAML type.')}),this.options=i,this.tag=r,this.kind=i.kind||null,this.resolve=i.resolve||function(){return!0},this.construct=i.construct||function(e){return e},this.instanceOf=i.instanceOf||null,this.predicate=i.predicate||null,this.represent=i.represent||null,this.representName=i.representName||null,this.defaultStyle=i.defaultStyle||null,this.multi=i.multi||!1,this.styleAliases=(o=i.styleAliases||null,a={},null!==o&&Object.keys(o).forEach(function(e){o[e].forEach(function(t){a[String(t)]=e})}),a),-1===n.indexOf(this.kind))throw new e('Unknown kind "'+this.kind+'" is specified for "'+r+'" YAML type.')}}function Q(){if(s)return c;s=1;var e=J(),t=z();function n(e,t){var n=[];return e[t].forEach(function(e){var t=n.length;n.forEach(function(n,r){n.tag===e.tag&&n.kind===e.kind&&n.multi===e.multi&&(t=r)}),n[t]=e}),n}function r(e){return this.extend(e)}return r.prototype.extend=function(i){var o=[],a=[];if(i instanceof t)a.push(i);else if(Array.isArray(i))a=a.concat(i);else{if(!i||!Array.isArray(i.implicit)&&!Array.isArray(i.explicit))throw new e("Schema.extend argument should be a Type, [ Type ], or a schema definition ({ implicit: [...], explicit: [...] })");i.implicit&&(o=o.concat(i.implicit)),i.explicit&&(a=a.concat(i.explicit))}o.forEach(function(n){if(!(n instanceof t))throw new e("Specified list of YAML types (or a single Type object) contains a non-Type object.");if(n.loadKind&&"scalar"!==n.loadKind)throw new e("There is a non-scalar type in the implicit list of a schema. Implicit resolving of such types is not supported.");if(n.multi)throw new e("There is a multi type in the implicit list of a schema. Multi tags can only be listed as explicit.")}),a.forEach(function(n){if(!(n instanceof t))throw new e("Specified list of YAML types (or a single Type object) contains a non-Type object.")});var l=Object.create(r.prototype);return l.implicit=(this.implicit||[]).concat(o),l.explicit=(this.explicit||[]).concat(a),l.compiledImplicit=n(l,"implicit"),l.compiledExplicit=n(l,"explicit"),l.compiledTypeMap=function(){var e={scalar:{},sequence:{},mapping:{},fallback:{},multi:{scalar:[],sequence:[],mapping:[],fallback:[]}};function t(t){t.multi?(e.multi[t.kind].push(t),e.multi.fallback.push(t)):e[t.kind][t.tag]=e.fallback[t.tag]=t}for(var n=0,r=arguments.length;n<r;n+=1)arguments[n].forEach(t);return e}(l.compiledImplicit,l.compiledExplicit),l},c=r}function X(){if(f)return p;f=1;var e=z();return p=new e("tag:yaml.org,2002:str",{kind:"scalar",construct:function(e){return null!==e?e:""}})}function ee(){if(h)return d;h=1;var e=z();return d=new e("tag:yaml.org,2002:seq",{kind:"sequence",construct:function(e){return null!==e?e:[]}})}function te(){if(m)return g;m=1;var e=z();return g=new e("tag:yaml.org,2002:map",{kind:"mapping",construct:function(e){return null!==e?e:{}}})}function ne(){if(v)return y;v=1;var e=Q();return y=new e({explicit:[X(),ee(),te()]})}function re(){if(A)return b;A=1;var e=z();return b=new e("tag:yaml.org,2002:null",{kind:"scalar",resolve:function(e){if(null===e)return!0;var t=e.length;return 1===t&&"~"===e||4===t&&("null"===e||"Null"===e||"NULL"===e)},construct:function(){return null},predicate:function(e){return null===e},represent:{canonical:function(){return"~"},lowercase:function(){return"null"},uppercase:function(){return"NULL"},camelcase:function(){return"Null"},empty:function(){return""}},defaultStyle:"lowercase"})}function ie(){if(w)return k;w=1;var e=z();return k=new e("tag:yaml.org,2002:bool",{kind:"scalar",resolve:function(e){if(null===e)return!1;var t=e.length;return 4===t&&("true"===e||"True"===e||"TRUE"===e)||5===t&&("false"===e||"False"===e||"FALSE"===e)},construct:function(e){return"true"===e||"True"===e||"TRUE"===e},predicate:function(e){return"[object Boolean]"===Object.prototype.toString.call(e)},represent:{lowercase:function(e){return e?"true":"false"},uppercase:function(e){return e?"TRUE":"FALSE"},camelcase:function(e){return e?"True":"False"}},defaultStyle:"lowercase"})}function oe(){if(C)return x;C=1;var e=V(),t=z();function n(e){return e>=48&&e<=57||e>=65&&e<=70||e>=97&&e<=102}function r(e){return e>=48&&e<=55}function i(e){return e>=48&&e<=57}function o(e){var t=e,n=1,r=t[0];if("-"!==r&&"+"!==r||("-"===r&&(n=-1),r=(t=t.slice(1))[0]),"0"===t)return 0;if("0"===r){if("b"===t[1])return n*parseInt(t.slice(2),2);if("x"===t[1])return n*parseInt(t.slice(2),16);if("o"===t[1])return n*parseInt(t.slice(2),8)}return n*parseInt(t,10)}return x=new t("tag:yaml.org,2002:int",{kind:"scalar",resolve:function(e){if(null===e)return!1;var t=e.length,a=0,l=!1;if(!t)return!1;var u=e[a];if("-"!==u&&"+"!==u||(u=e[++a]),"0"===u){if(a+1===t)return!0;if("b"===(u=e[++a])){for(a++;a<t;a++){if("0"!==(u=e[a])&&"1"!==u)return!1;l=!0}return l&&isFinite(o(e))}if("x"===u){for(a++;a<t;a++){if(!n(e.charCodeAt(a)))return!1;l=!0}return l&&isFinite(o(e))}if("o"===u){for(a++;a<t;a++){if(!r(e.charCodeAt(a)))return!1;l=!0}return l&&isFinite(o(e))}}for(;a<t;a++){if(!i(e.charCodeAt(a)))return!1;l=!0}return!!l&&isFinite(o(e))},construct:function(e){return o(e)},predicate:function(t){return"[object Number]"===Object.prototype.toString.call(t)&&t%1==0&&!e.isNegativeZero(t)},represent:{binary:function(e){return e>=0?"0b"+e.toString(2):"-0b"+e.toString(2).slice(1)},octal:function(e){return e>=0?"0o"+e.toString(8):"-0o"+e.toString(8).slice(1)},decimal:function(e){return e.toString(10)},hexadecimal:function(e){return e>=0?"0x"+e.toString(16).toUpperCase():"-0x"+e.toString(16).toUpperCase().slice(1)}},defaultStyle:"decimal",styleAliases:{binary:[2,"bin"],octal:[8,"oct"],decimal:[10,"dec"],hexadecimal:[16,"hex"]}})}function ae(){if(I)return S;I=1;var e=V(),t=z(),n=new RegExp("^(?:[-+]?(?:[0-9]+)(?:\\.[0-9]*)?(?:[eE][-+]?[0-9]+)?|\\.[0-9]+(?:[eE][-+]?[0-9]+)?|[-+]?\\.(?:inf|Inf|INF)|\\.(?:nan|NaN|NAN))$"),r=new RegExp("^(?:[-+]?\\.(?:inf|Inf|INF)|\\.(?:nan|NaN|NAN))$");var i=/^[-+]?[0-9]+e/;return S=new t("tag:yaml.org,2002:float",{kind:"scalar",resolve:function(e){return null!==e&&(!!n.test(e)&&(!!isFinite(parseFloat(e,10))||r.test(e)))},construct:function(e){var t=e.toLowerCase(),n="-"===t[0]?-1:1;return"+-".indexOf(t[0])>=0&&(t=t.slice(1)),".inf"===t?1===n?Number.POSITIVE_INFINITY:Number.NEGATIVE_INFINITY:".nan"===t?NaN:n*parseFloat(t,10)},predicate:function(t){return"[object Number]"===Object.prototype.toString.call(t)&&(t%1!=0||e.isNegativeZero(t))},represent:function(t,n){if(isNaN(t))switch(n){case"lowercase":return".nan";case"uppercase":return".NAN";case"camelcase":return".NaN"}else if(Number.POSITIVE_INFINITY===t)switch(n){case"lowercase":return".inf";case"uppercase":return".INF";case"camelcase":return".Inf"}else if(Number.NEGATIVE_INFINITY===t)switch(n){case"lowercase":return"-.inf";case"uppercase":return"-.INF";case"camelcase":return"-.Inf"}else if(e.isNegativeZero(t))return"-0.0";var r=t.toString(10);return i.test(r)?r.replace("e",".e"):r},defaultStyle:"lowercase"})}function le(){return O?T:(O=1,T=ne().extend({implicit:[re(),ie(),oe(),ae()]}))}function ue(){return M?j:(M=1,j=le())}function ce(){if(E)return F;E=1;var e=z(),t=new RegExp("^([0-9][0-9][0-9][0-9])-([0-9][0-9])-([0-9][0-9])$"),n=new RegExp("^([0-9][0-9][0-9][0-9])-([0-9][0-9]?)-([0-9][0-9]?)(?:[Tt]|[ \\t]+)([0-9][0-9]?):([0-9][0-9]):([0-9][0-9])(?:\\.([0-9]*))?(?:[ \\t]*(Z|([-+])([0-9][0-9]?)(?::([0-9][0-9]))?))?$");return F=new e("tag:yaml.org,2002:timestamp",{kind:"scalar",resolve:function(e){return null!==e&&(null!==t.exec(e)||null!==n.exec(e))},construct:function(e){var r=0,i=null,o=t.exec(e);if(null===o&&(o=n.exec(e)),null===o)throw new Error("Date resolve error");var a=+o[1],l=+o[2]-1,u=+o[3];if(!o[4])return new Date(Date.UTC(a,l,u));var c=+o[4],s=+o[5],p=+o[6];if(o[7]){for(r=o[7].slice(0,3);r.length<3;)r+="0";r=+r}o[9]&&(i=6e4*(60*+o[10]+ +(o[11]||0)),"-"===o[9]&&(i=-i));var f=new Date(Date.UTC(a,l,u,c,s,p,r));return i&&f.setTime(f.getTime()-i),f},instanceOf:Date,represent:function(e){return e.toISOString()}})}function se(){if(L)return N;L=1;var e=z();return N=new e("tag:yaml.org,2002:merge",{kind:"scalar",resolve:function(e){return"<<"===e||null===e}})}function pe(){if(D)return _;D=1;var e=z(),t="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=\n\r";return _=new e("tag:yaml.org,2002:binary",{kind:"scalar",resolve:function(e){if(null===e)return!1;for(var n=0,r=e.length,i=t,o=0;o<r;o++){var a=i.indexOf(e.charAt(o));if(!(a>64)){if(a<0)return!1;n+=6}}return n%8==0},construct:function(e){for(var n=e.replace(/[\r\n=]/g,""),r=n.length,i=t,o=0,a=[],l=0;l<r;l++)l%4==0&&l&&(a.push(o>>16&255),a.push(o>>8&255),a.push(255&o)),o=o<<6|i.indexOf(n.charAt(l));var u=r%4*6;return 0===u?(a.push(o>>16&255),a.push(o>>8&255),a.push(255&o)):18===u?(a.push(o>>10&255),a.push(o>>2&255)):12===u&&a.push(o>>4&255),new Uint8Array(a)},predicate:function(e){return"[object Uint8Array]"===Object.prototype.toString.call(e)},represent:function(e){for(var n="",r=0,i=e.length,o=t,a=0;a<i;a++)a%3==0&&a&&(n+=o[r>>18&63],n+=o[r>>12&63],n+=o[r>>6&63],n+=o[63&r]),r=(r<<8)+e[a];var l=i%3;return 0===l?(n+=o[r>>18&63],n+=o[r>>12&63],n+=o[r>>6&63],n+=o[63&r]):2===l?(n+=o[r>>10&63],n+=o[r>>4&63],n+=o[r<<2&63],n+=o[64]):1===l&&(n+=o[r>>2&63],n+=o[r<<4&63],n+=o[64],n+=o[64]),n}})}function fe(){if(q)return U;q=1;var e=z(),t=Object.prototype.hasOwnProperty,n=Object.prototype.toString;return U=new e("tag:yaml.org,2002:omap",{kind:"sequence",resolve:function(e){if(null===e)return!0;for(var r={},i=e,o=0,a=i.length;o<a;o+=1){var l=i[o],u=!1;if("[object Object]"!==n.call(l))return!1;var c=void 0;for(c in l)if(t.call(l,c)){if(u)return!1;u=!0}if(!u)return!1;if(t.call(r,c))return!1;Object.defineProperty(r,c,{value:!0})}return!0},construct:function(e){return null!==e?e:[]}})}function de(){if(K)return Y;K=1;var e=z(),t=Object.prototype.toString;return Y=new e("tag:yaml.org,2002:pairs",{kind:"sequence",resolve:function(e){if(null===e)return!0;for(var n=e,r=new Array(n.length),i=0,o=n.length;i<o;i+=1){var a=n[i];if("[object Object]"!==t.call(a))return!1;var l=Object.keys(a);if(1!==l.length)return!1;r[i]=[l[0],a[l[0]]]}return!0},construct:function(e){if(null===e)return[];for(var t=e,n=new Array(t.length),r=0,i=t.length;r<i;r+=1){var o=t[r],a=Object.keys(o);n[r]=[a[0],o[a[0]]]}return n}})}function he(){if(H)return R;H=1;var e=z(),t=Object.prototype.hasOwnProperty;return R=new e("tag:yaml.org,2002:set",{kind:"mapping",resolve:function(e){if(null===e)return!0;var n=e;for(var r in n)if(t.call(n,r)&&null!==n[r])return!1;return!0},construct:function(e){return null!==e?e:{}}})}function ge(){return P?B:(P=1,B=ue().extend({implicit:[ce(),se()],explicit:[pe(),fe(),de(),he()]}))}function me(){if(W)return G;function e(t){return(e="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(e){return typeof e}:function(e){return e&&"function"==typeof Symbol&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e})(t)}W=1;var t=V(),n=J(),r=function(){if(a)return o;a=1;var e=V();function t(e,t,n,r,i){var o="",a="",l=Math.floor(i/2)-1;return r-t>l&&(t=r-l+(o=" ... ").length),n-r>l&&(n=r+l-(a=" ...").length),{str:o+e.slice(t,n).replace(/\t/g,"→")+a,pos:r-t+o.length}}function n(t,n){return e.repeat(" ",n-t.length)+t}return o=function(r,i){if(i=Object.create(i||null),!r.buffer)return null;i.maxLength||(i.maxLength=79),"number"!=typeof i.indent&&(i.indent=1),"number"!=typeof i.linesBefore&&(i.linesBefore=3),"number"!=typeof i.linesAfter&&(i.linesAfter=2);for(var o,a=/\r?\n|\r|\0/g,l=[0],u=[],c=-1;o=a.exec(r.buffer);)u.push(o.index),l.push(o.index+o[0].length),r.position<=o.index&&c<0&&(c=l.length-2);c<0&&(c=l.length-1);for(var s="",p=Math.min(r.line+i.linesAfter,u.length).toString().length,f=i.maxLength-(i.indent+p+3),d=1;d<=i.linesBefore&&!(c-d<0);d++){var h=t(r.buffer,l[c-d],u[c-d],r.position-(l[c]-l[c-d]),f);s=e.repeat(" ",i.indent)+n((r.line-d+1).toString(),p)+" | "+h.str+"\n"+s}var g=t(r.buffer,l[c],u[c],r.position,f);s+=e.repeat(" ",i.indent)+n((r.line+1).toString(),p)+" | "+g.str+"\n",s+=e.repeat("-",i.indent+p+3+g.pos)+"^\n";for(var m=1;m<=i.linesAfter&&!(c+m>=u.length);m++){var y=t(r.buffer,l[c+m],u[c+m],r.position-(l[c]-l[c+m]),f);s+=e.repeat(" ",i.indent)+n((r.line+m+1).toString(),p)+" | "+y.str+"\n"}return s.replace(/\n$/,"")}}(),i=ge(),l=Object.prototype.hasOwnProperty,u=/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x84\x86-\x9F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:[^\uD800-\uDBFF]|^)[\uDC00-\uDFFF]/,c=/[\x85\u2028\u2029]/,s=/[,\[\]{}]/,p=/^(?:!|!!|![0-9A-Za-z-]+!)$/,f=/^(?:!|[^,\[\]{}])(?:%[0-9a-f]{2}|[0-9a-z\-#;/?:@&=+$,_.!~*'()\[\]])*$/i;function d(e){return Object.prototype.toString.call(e)}function h(e){return 10===e||13===e}function g(e){return 9===e||32===e}function m(e){return 9===e||32===e||10===e||13===e}function y(e){return 44===e||91===e||93===e||123===e||125===e}function v(e){if(e>=48&&e<=57)return e-48;var t=32|e;return t>=97&&t<=102?t-97+10:-1}function b(e){return 120===e?2:117===e?4:85===e?8:0}function A(e){return e>=48&&e<=57?e-48:-1}function k(e){switch(e){case 48:return"\0";case 97:return"";case 98:return"\b";case 116:case 9:return"\t";case 110:return"\n";case 118:return"\v";case 102:return"\f";case 114:return"\r";case 101:return"";case 32:return" ";case 34:return'"';case 47:return"/";case 92:return"\\";case 78:return"";case 95:return" ";case 76:return"\u2028";case 80:return"\u2029";default:return""}}function w(e){return e<=65535?String.fromCharCode(e):String.fromCharCode(55296+(e-65536>>10),56320+(e-65536&1023))}function x(e,t,n){"__proto__"===t?Object.defineProperty(e,t,{configurable:!0,enumerable:!0,writable:!0,value:n}):e[t]=n}for(var C=new Array(256),S=new Array(256),I=0;I<256;I++)C[I]=k(I)?1:0,S[I]=k(I);function T(e,t){this.input=e,this.filename=t.filename||null,this.schema=t.schema||i,this.onWarning=t.onWarning||null,this.legacy=t.legacy||!1,this.json=t.json||!1,this.listener=t.listener||null,this.maxDepth="number"==typeof t.maxDepth?t.maxDepth:100,this.maxTotalMergeKeys="number"==typeof t.maxTotalMergeKeys?t.maxTotalMergeKeys:1e4,this.implicitTypes=this.schema.compiledImplicit,this.typeMap=this.schema.compiledTypeMap,this.length=e.length,this.position=0,this.line=0,this.lineStart=0,this.lineIndent=0,this.depth=0,this.totalMergeKeys=0,this.firstTabInLine=-1,this.documents=[],this.anchorMapTransactions=[]}function O(e,t){var i={name:e.filename,buffer:e.input.slice(0,-1),position:e.position,line:e.line,column:e.position-e.lineStart};return i.snippet=r(i),new n(t,i)}function j(e,t){throw O(e,t)}function M(e,t){e.onWarning&&e.onWarning.call(null,O(e,t))}function F(e,t,n){var r=e.anchorMapTransactions;if(0!==r.length){var i=r[r.length-1];l.call(i,t)||(i[t]={existed:l.call(e.anchorMap,t),value:e.anchorMap[t]})}e.anchorMap[t]=n}function E(e){return{position:e.position,line:e.line,lineStart:e.lineStart,lineIndent:e.lineIndent,firstTabInLine:e.firstTabInLine,tag:e.tag,anchor:e.anchor,kind:e.kind,result:e.result}}function N(e,t){e.position=t.position,e.line=t.line,e.lineStart=t.lineStart,e.lineIndent=t.lineIndent,e.firstTabInLine=t.firstTabInLine,e.tag=t.tag,e.anchor=t.anchor,e.kind=t.kind,e.result=t.result}var L={YAML:function(e,t,n){null!==e.version&&j(e,"duplication of %YAML directive"),1!==n.length&&j(e,"YAML directive accepts exactly one argument");var r=/^([0-9]+)\.([0-9]+)$/.exec(n[0]);null===r&&j(e,"ill-formed argument of the YAML directive");var i=parseInt(r[1],10),o=parseInt(r[2],10);1!==i&&j(e,"unacceptable YAML version of the document"),e.version=n[0],e.checkLineBreaks=o<2,1!==o&&2!==o&&M(e,"unsupported YAML version of the document")},TAG:function(e,t,n){var r;2!==n.length&&j(e,"TAG directive accepts exactly two arguments");var i=n[0];r=n[1],p.test(i)||j(e,"ill-formed tag handle (first argument) of the TAG directive"),l.call(e.tagMap,i)&&j(e,'there is a previously declared suffix for "'+i+'" tag handle'),f.test(r)||j(e,"ill-formed tag prefix (second argument) of the TAG directive");try{r=decodeURIComponent(r)}catch(t){j(e,"tag prefix is malformed: "+r)}e.tagMap[i]=r}};function _(e,t,n,r){if(t<n){var i=e.input.slice(t,n);if(r)for(var o=0,a=i.length;o<a;o+=1){var l=i.charCodeAt(o);9===l||l>=32&&l<=1114111||j(e,"expected valid JSON character")}else u.test(i)&&j(e,"the stream contains non-printable characters");e.result+=i}}function D(e){e.totalMergeKeys++,-1!==e.maxTotalMergeKeys&&e.totalMergeKeys>e.maxTotalMergeKeys&&j(e,"merge keys exceeded maxTotalMergeKeys ("+e.maxTotalMergeKeys+")")}function U(e,n,r,i){t.isObject(r)||j(e,"cannot merge mappings; the provided source object is unacceptable"),D(e);for(var o=Object.keys(r),a=0,u=o.length;a<u;a+=1){var c=o[a];D(e),l.call(n,c)||(x(n,c,r[c]),i[c]=!0)}}function q(t,n,r,i,o,a,u,c,s){var p=function(t){if(Array.isArray(t)){for(var n="",r=0;r<t.length;r++){if(20===r||256===n.length)return n+"...";var i=t[r];if(Array.isArray(i))return null;r>0&&(n+=",");var o=256-n.length;if(null==i)i="";else if("object"===e(i)){var a=d(i);"[object Object]"===a?i="[object Object]":"[object Uint8Array]"===a&&(i="[Binary]")}var l=String(i);if(l.length>o)return n+l.slice(0,o)+"...";n+=l}return n}if("object"===e(t)&&null!==t){var u=d(t);if("[object Object]"===u)return"[object Object]";if("[object Uint8Array]"===u)return null}return String(t)}(o);if(null===p&&j(t,Array.isArray(o)?"nested arrays are not supported inside keys":"binary keys are not supported"),o=p,null===n&&(n={}),"tag:yaml.org,2002:merge"===i)if(Array.isArray(a)){a.length>100&&j(t,"abnormal merge sequence size");for(var f=0,h=a.length;f<h;f+=1)U(t,n,a[f],r)}else U(t,n,a,r);else t.json||l.call(r,o)||!l.call(n,o)||(t.line=u||t.line,t.lineStart=c||t.lineStart,t.position=s||t.position,j(t,"duplicated mapping key")),x(n,o,a),delete r[o];return n}function Y(e){var t=e.input.charCodeAt(e.position);10===t?e.position++:13===t?(e.position++,10===e.input.charCodeAt(e.position)&&e.position++):j(e,"a line break is expected"),e.line+=1,e.lineStart=e.position,e.firstTabInLine=-1}function K(e,t,n){for(var r=0,i=e.input.charCodeAt(e.position);0!==i;){for(;g(i);)9===i&&-1===e.firstTabInLine&&(e.firstTabInLine=e.position),i=e.input.charCodeAt(++e.position);if(t&&35===i)do{i=e.input.charCodeAt(++e.position)}while(10!==i&&13!==i&&0!==i);if(!h(i))break;for(Y(e),i=e.input.charCodeAt(e.position),r++,e.lineIndent=0;32===i;)e.lineIndent++,i=e.input.charCodeAt(++e.position)}return-1!==n&&0!==r&&e.lineIndent<n&&M(e,"deficient indentation"),r}function R(e){var t=e.position,n=e.input.charCodeAt(t);return!(45!==n&&46!==n||n!==e.input.charCodeAt(t+1)||n!==e.input.charCodeAt(t+2)||(t+=3,0!==(n=e.input.charCodeAt(t))&&!m(n)))}function H(e,n){1===n?e.result+=" ":n>1&&(e.result+=t.repeat("\n",n-1))}function B(e,t){var n=e.tag,r=e.anchor,i=[],o=!1;if(-1!==e.firstTabInLine)return!1;null!==e.anchor&&F(e,e.anchor,i);for(var a=e.input.charCodeAt(e.position);0!==a&&(-1!==e.firstTabInLine&&(e.position=e.firstTabInLine,j(e,"tab characters must not be used in indentation")),45===a);){if(!m(e.input.charCodeAt(e.position+1)))break;if(o=!0,e.position++,K(e,!0,-1)&&e.lineIndent<=t)i.push(null),a=e.input.charCodeAt(e.position);else{var l=e.line;if(Q(e,t,3,!1,!0),i.push(e.result),K(e,!0,-1),a=e.input.charCodeAt(e.position),(e.line===l||e.lineIndent>t)&&0!==a)j(e,"bad indentation of a sequence entry");else if(e.lineIndent<t)break}}return!!o&&(e.tag=n,e.anchor=r,e.kind="sequence",e.result=i,!0)}function P(e,t,n){var r,i,o,a,l=e.tag,u=e.anchor,c={},s=Object.create(null),p=null,f=null,d=null,h=!1,y=!1;if(-1!==e.firstTabInLine)return!1;null!==e.anchor&&F(e,e.anchor,c);for(var v=e.input.charCodeAt(e.position);0!==v;){h||-1===e.firstTabInLine||(e.position=e.firstTabInLine,j(e,"tab characters must not be used in indentation"));var b=e.input.charCodeAt(e.position+1),A=e.line;if(63!==v&&58!==v||!m(b)){if(i=e.line,o=e.lineStart,a=e.position,!Q(e,n,2,!1,!0))break;if(e.line===A){for(v=e.input.charCodeAt(e.position);g(v);)v=e.input.charCodeAt(++e.position);if(58===v)m(v=e.input.charCodeAt(++e.position))||j(e,"a whitespace character is expected after the key-value separator within a block mapping"),h&&(q(e,c,s,p,f,null,i,o,a),p=f=d=null),y=!0,h=!1,r=!1,p=e.tag,f=e.result;else{if(!y)return e.tag=l,e.anchor=u,!0;j(e,"can not read an implicit mapping pair; a colon is missed")}}else{if(!y)return e.tag=l,e.anchor=u,!0;j(e,"can not read a block mapping entry; a multiline key may not be an implicit key")}}else 63===v?(h&&(q(e,c,s,p,f,null,i,o,a),p=f=d=null),y=!0,h=!0,r=!0):h?(h=!1,r=!0):j(e,"incomplete explicit mapping pair; a key node is missed; or followed by a non-tabulated empty line"),e.position+=1,v=b;if((e.line===A||e.lineIndent>t)&&(h&&(i=e.line,o=e.lineStart,a=e.position),Q(e,t,4,!0,r)&&(h?f=e.result:d=e.result),h||(q(e,c,s,p,f,d,i,o,a),p=f=d=null),K(e,!0,-1),v=e.input.charCodeAt(e.position)),(e.line===A||e.lineIndent>t)&&0!==v)j(e,"bad indentation of a mapping entry");else if(e.lineIndent<t)break}return h&&q(e,c,s,p,f,null,i,o,a),y&&(e.tag=l,e.anchor=u,e.kind="mapping",e.result=c),y}function $(e){var t,n,r=!1,i=!1,o=e.input.charCodeAt(e.position);if(33!==o)return!1;null!==e.tag&&j(e,"duplication of a tag property"),60===(o=e.input.charCodeAt(++e.position))?(r=!0,o=e.input.charCodeAt(++e.position)):33===o?(i=!0,t="!!",o=e.input.charCodeAt(++e.position)):t="!";var a=e.position;if(r){do{o=e.input.charCodeAt(++e.position)}while(0!==o&&62!==o);e.position<e.length?(n=e.input.slice(a,e.position),o=e.input.charCodeAt(++e.position)):j(e,"unexpected end of the stream within a verbatim tag")}else{for(;0!==o&&!m(o);)33===o&&(i?j(e,"tag suffix cannot contain exclamation marks"):(t=e.input.slice(a-1,e.position+1),p.test(t)||j(e,"named tag handle cannot contain such characters"),i=!0,a=e.position+1)),o=e.input.charCodeAt(++e.position);n=e.input.slice(a,e.position),s.test(n)&&j(e,"tag suffix cannot contain flow indicator characters")}n&&!f.test(n)&&j(e,"tag name cannot contain such characters: "+n);try{n=decodeURIComponent(n)}catch(t){j(e,"tag name is malformed: "+n)}return r?e.tag=n:l.call(e.tagMap,t)?e.tag=e.tagMap[t]+n:"!"===t?e.tag="!"+n:"!!"===t?e.tag="tag:yaml.org,2002:"+n:j(e,'undeclared tag handle "'+t+'"'),!0}function Z(e){var t=e.input.charCodeAt(e.position);if(38!==t)return!1;null!==e.anchor&&j(e,"duplication of an anchor property"),t=e.input.charCodeAt(++e.position);for(var n=e.position;0!==t&&!m(t)&&!y(t);)t=e.input.charCodeAt(++e.position);return e.position===n&&j(e,"name of an anchor node must contain at least one character"),e.anchor=e.input.slice(n,e.position),!0}function z(e,t,n,r){var i=E(e);return function(e){e.anchorMapTransactions.push(Object.create(null))}(e),N(e,t),e.tag=null,e.anchor=null,e.kind=null,e.result=null,P(e,n,r)&&"mapping"===e.kind?(function(e){var t=e.anchorMapTransactions.pop(),n=e.anchorMapTransactions;if(0!==n.length)for(var r=n[n.length-1],i=Object.keys(t),o=0,a=i.length;o<a;o+=1){var u=i[o];l.call(r,u)||(r[u]=t[u])}}(e),!0):(function(e){for(var t=e.anchorMapTransactions.pop(),n=Object.keys(t),r=n.length-1;r>=0;r-=1){var i=t[n[r]];i.existed?e.anchorMap[n[r]]=i.value:delete e.anchorMap[n[r]]}}(e),N(e,i),!1)}function Q(e,n,r,i,o){var a,u,c,s,p,f=1,d=!1,k=!1,x=null;e.depth>=e.maxDepth&&j(e,"nesting exceeded maxDepth ("+e.maxDepth+")"),e.depth+=1,null!==e.listener&&e.listener("open",e),e.tag=null,e.anchor=null,e.kind=null,e.result=null;var I=a=u=4===r||3===r;if(i&&K(e,!0,-1)&&(d=!0,e.lineIndent>n?f=1:e.lineIndent===n?f=0:e.lineIndent<n&&(f=-1)),1===f)for(;;){var T=e.input.charCodeAt(e.position),O=E(e);if(d&&(33===T&&null!==e.tag||38===T&&null!==e.anchor))break;if(!$(e)&&!Z(e))break;null===x&&(x=O),K(e,!0,-1)?(d=!0,u=I,e.lineIndent>n?f=1:e.lineIndent===n?f=0:e.lineIndent<n&&(f=-1)):u=!1}if(u&&(u=d||o),1===f||4===r)if(s=1===r||2===r?n:n+1,p=e.position-e.lineStart,1===f)if(u&&(B(e,p)||P(e,p,s))||function(e,t){var n,r,i,o,a,l,u,c,s,p,f,d=!0,h=e.tag,g=e.anchor,y=Object.create(null),v=e.input.charCodeAt(e.position);if(91===v)a=93,c=!1,o=[];else{if(123!==v)return!1;a=125,c=!0,o={}}for(null!==e.anchor&&F(e,e.anchor,o),v=e.input.charCodeAt(++e.position);0!==v;){if(K(e,!0,t),(v=e.input.charCodeAt(e.position))===a)return e.position++,e.tag=h,e.anchor=g,e.kind=c?"mapping":"sequence",e.result=o,!0;d?44===v&&j(e,"expected the node content, but found ','"):j(e,"missed comma between flow collection entries"),f=null,l=u=!1,63===v&&m(e.input.charCodeAt(e.position+1))&&(l=u=!0,e.position++,K(e,!0,t)),n=e.line,r=e.lineStart,i=e.position,Q(e,t,1,!1,!0),p=e.tag,s=e.result,K(e,!0,t),v=e.input.charCodeAt(e.position),!u&&e.line!==n||58!==v||(l=!0,v=e.input.charCodeAt(++e.position),K(e,!0,t),Q(e,t,1,!1,!0),f=e.result),c?q(e,o,y,p,s,f,n,r,i):l?o.push(q(e,null,y,p,s,f,n,r,i)):o.push(s),K(e,!0,t),44===(v=e.input.charCodeAt(e.position))?(d=!0,v=e.input.charCodeAt(++e.position)):d=!1}j(e,"unexpected end of the stream within a flow collection")}(e,s))k=!0;else{var M=e.input.charCodeAt(e.position);null!==x&&I&&!u&&124!==M&&62!==M&&z(e,x,x.position-x.lineStart,s)||a&&function(e,n){var r,i,o=1,a=!1,l=!1,u=n,c=0,s=!1,p=e.input.charCodeAt(e.position);if(124===p)r=!1;else{if(62!==p)return!1;r=!0}for(e.kind="scalar",e.result="";0!==p;)if(43===(p=e.input.charCodeAt(++e.position))||45===p)1===o?o=43===p?3:2:j(e,"repeat of a chomping mode identifier");else{if(!((i=A(p))>=0))break;0===i?j(e,"bad explicit indentation width of a block scalar; it cannot be less than one"):l?j(e,"repeat of an indentation width identifier"):(u=n+i-1,l=!0)}if(g(p)){do{p=e.input.charCodeAt(++e.position)}while(g(p));if(35===p)do{p=e.input.charCodeAt(++e.position)}while(!h(p)&&0!==p)}for(;0!==p;){for(Y(e),e.lineIndent=0,p=e.input.charCodeAt(e.position);(!l||e.lineIndent<u)&&32===p;)e.lineIndent++,p=e.input.charCodeAt(++e.position);if(!l&&e.lineIndent>u&&(u=e.lineIndent),h(p))c++;else{if(l||0!==u||j(e,"missing indentation for block scalar"),e.lineIndent<u){3===o?e.result+=t.repeat("\n",a?1+c:c):1===o&&a&&(e.result+="\n");break}r?g(p)?(s=!0,e.result+=t.repeat("\n",a?1+c:c)):s?(s=!1,e.result+=t.repeat("\n",c+1)):0===c?a&&(e.result+=" "):e.result+=t.repeat("\n",c):e.result+=t.repeat("\n",a?1+c:c),a=!0,l=!0,c=0;for(var f=e.position;!h(p)&&0!==p;)p=e.input.charCodeAt(++e.position);_(e,f,e.position,!1)}}return!0}(e,s)||function(e,t){var n,r,i=e.input.charCodeAt(e.position);if(39!==i)return!1;for(e.kind="scalar",e.result="",e.position++,n=r=e.position;0!==(i=e.input.charCodeAt(e.position));)if(39===i){if(_(e,n,e.position,!0),39!==(i=e.input.charCodeAt(++e.position)))return!0;n=e.position,e.position++,r=e.position}else h(i)?(_(e,n,r,!0),H(e,K(e,!1,t)),n=r=e.position):e.position===e.lineStart&&R(e)?j(e,"unexpected end of the document within a single quoted scalar"):(e.position++,g(i)||(r=e.position));j(e,"unexpected end of the stream within a single quoted scalar")}(e,s)||function(e,t){var n,r,i,o=e.input.charCodeAt(e.position);if(34!==o)return!1;for(e.kind="scalar",e.result="",e.position++,n=r=e.position;0!==(o=e.input.charCodeAt(e.position));){if(34===o)return _(e,n,e.position,!0),e.position++,!0;if(92===o){if(_(e,n,e.position,!0),h(o=e.input.charCodeAt(++e.position)))K(e,!1,t);else if(o<256&&C[o])e.result+=S[o],e.position++;else if((i=b(o))>0){for(var a=i,l=0;a>0;a--)(i=v(o=e.input.charCodeAt(++e.position)))>=0?l=(l<<4)+i:j(e,"expected hexadecimal character");e.result+=w(l),e.position++}else j(e,"unknown escape sequence");n=r=e.position}else h(o)?(_(e,n,r,!0),H(e,K(e,!1,t)),n=r=e.position):e.position===e.lineStart&&R(e)?j(e,"unexpected end of the document within a double quoted scalar"):(e.position++,g(o)||(r=e.position))}j(e,"unexpected end of the stream within a double quoted scalar")}(e,s)?k=!0:!function(e){var t=e.input.charCodeAt(e.position);if(42!==t)return!1;t=e.input.charCodeAt(++e.position);for(var n=e.position;0!==t&&!m(t)&&!y(t);)t=e.input.charCodeAt(++e.position);e.position===n&&j(e,"name of an alias node must contain at least one character");var r=e.input.slice(n,e.position);return l.call(e.anchorMap,r)||j(e,'unidentified alias "'+r+'"'),e.result=e.anchorMap[r],K(e,!0,-1),!0}(e)?function(e,t,n){var r,i,o,a,l,u,c=e.kind,s=e.result,p=e.input.charCodeAt(e.position);if(m(p)||y(p)||35===p||38===p||42===p||33===p||124===p||62===p||39===p||34===p||37===p||64===p||96===p)return!1;if(63===p||45===p){var f=e.input.charCodeAt(e.position+1);if(m(f)||n&&y(f))return!1}for(e.kind="scalar",e.result="",r=i=e.position,o=!1;0!==p;){if(58===p){var d=e.input.charCodeAt(e.position+1);if(m(d)||n&&y(d))break}else if(35===p){if(m(e.input.charCodeAt(e.position-1)))break}else{if(e.position===e.lineStart&&R(e)||n&&y(p))break;if(h(p)){if(a=e.line,l=e.lineStart,u=e.lineIndent,K(e,!1,-1),e.lineIndent>=t){o=!0,p=e.input.charCodeAt(e.position);continue}e.position=i,e.line=a,e.lineStart=l,e.lineIndent=u;break}}o&&(_(e,r,i,!1),H(e,e.line-a),r=i=e.position,o=!1),g(p)||(i=e.position+1),p=e.input.charCodeAt(++e.position)}return _(e,r,i,!1),!!e.result||(e.kind=c,e.result=s,!1)}(e,s,1===r)&&(k=!0,null===e.tag&&(e.tag="?")):(k=!0,null===e.tag&&null===e.anchor||j(e,"alias node should not have any properties")),null!==e.anchor&&F(e,e.anchor,e.result)}else 0===f&&(k=u&&B(e,p));if(null===e.tag)null!==e.anchor&&F(e,e.anchor,e.result);else if("?"===e.tag){null!==e.result&&"scalar"!==e.kind&&j(e,'unacceptable node kind for !<?> tag; it should be "scalar", not "'+e.kind+'"');for(var N=0,L=e.implicitTypes.length;N<L;N+=1)if((c=e.implicitTypes[N]).resolve(e.result)){e.result=c.construct(e.result),e.tag=c.tag,null!==e.anchor&&F(e,e.anchor,e.result);break}}else if("!"!==e.tag){if(l.call(e.typeMap[e.kind||"fallback"],e.tag))c=e.typeMap[e.kind||"fallback"][e.tag];else{c=null;for(var D=e.typeMap.multi[e.kind||"fallback"],U=0,W=D.length;U<W;U+=1)if(e.tag.slice(0,D[U].tag.length)===D[U].tag){c=D[U];break}}c||j(e,"unknown tag !<"+e.tag+">"),null!==e.result&&c.kind!==e.kind&&j(e,"unacceptable node kind for !<"+e.tag+'> tag; it should be "'+c.kind+'", not "'+e.kind+'"'),c.resolve(e.result,e.tag)?(e.result=c.construct(e.result,e.tag),null!==e.anchor&&F(e,e.anchor,e.result)):j(e,"cannot resolve a node with !<"+e.tag+"> explicit tag")}return null!==e.listener&&e.listener("close",e),e.depth-=1,null!==e.tag||null!==e.anchor||k}function X(e){var t,n=e.position,r=!1;for(e.version=null,e.checkLineBreaks=e.legacy,e.tagMap=Object.create(null),e.anchorMap=Object.create(null);0!==(t=e.input.charCodeAt(e.position))&&(K(e,!0,-1),t=e.input.charCodeAt(e.position),!(e.lineIndent>0||37!==t));){r=!0,t=e.input.charCodeAt(++e.position);for(var i=e.position;0!==t&&!m(t);)t=e.input.charCodeAt(++e.position);var o=e.input.slice(i,e.position),a=[];for(o.length<1&&j(e,"directive name must not be less than one character in length");0!==t;){for(;g(t);)t=e.input.charCodeAt(++e.position);if(35===t){do{t=e.input.charCodeAt(++e.position)}while(0!==t&&!h(t));break}if(h(t))break;for(i=e.position;0!==t&&!m(t);)t=e.input.charCodeAt(++e.position);a.push(e.input.slice(i,e.position))}0!==t&&Y(e),l.call(L,o)?L[o](e,o,a):M(e,'unknown document directive "'+o+'"')}K(e,!0,-1),0===e.lineIndent&&45===e.input.charCodeAt(e.position)&&45===e.input.charCodeAt(e.position+1)&&45===e.input.charCodeAt(e.position+2)?(e.position+=3,K(e,!0,-1)):r&&j(e,"directives end mark is expected"),Q(e,e.lineIndent-1,4,!1,!0),K(e,!0,-1),e.checkLineBreaks&&c.test(e.input.slice(n,e.position))&&M(e,"non-ASCII line breaks are interpreted as content"),e.documents.push(e.result),e.position===e.lineStart&&R(e)?46===e.input.charCodeAt(e.position)&&(e.position+=3,K(e,!0,-1)):e.position<e.length-1&&j(e,"end of the stream or a document separator is expected")}function ee(e,t){t=t||{},0!==(e=String(e)).length&&(10!==e.charCodeAt(e.length-1)&&13!==e.charCodeAt(e.length-1)&&(e+="\n"),65279===e.charCodeAt(0)&&(e=e.slice(1)));var n=new T(e,t),r=e.indexOf("\0");for(-1!==r&&(n.position=r,j(n,"null byte is not allowed in input")),n.input+="\0";32===n.input.charCodeAt(n.position);)n.lineIndent+=1,n.position+=1;for(;n.position<n.length-1;)X(n);return n.documents}return G.loadAll=function(t,n,r){null!==n&&"object"===e(n)&&void 0===r&&(r=n,n=null);var i=ee(t,r);if("function"!=typeof n)return i;for(var o=0,a=i.length;o<a;o+=1)n(i[o])},G.load=function(e,t){var r=ee(e,t);if(0!==r.length){if(1===r.length)return r[0];throw new n("expected a single document in the stream, but found more")}},G}var ye,ve,be={};function Ae(){if(ye)return be;function e(t){return(e="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(e){return typeof e}:function(e){return e&&"function"==typeof Symbol&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e})(t)}ye=1;var t=V(),n=J(),r=ge(),i=Object.prototype.toString,o=Object.prototype.hasOwnProperty,a=65279,l={0:"\\0",7:"\\a",8:"\\b",9:"\\t",10:"\\n",11:"\\v",12:"\\f",13:"\\r",27:"\\e",34:'\\"',92:"\\\\",133:"\\N",160:"\\_",8232:"\\L",8233:"\\P"},u=["y","Y","yes","Yes","YES","on","On","ON","n","N","no","No","NO","off","Off","OFF"],c=/^[-+]?[0-9_]+(?::[0-9_]+)+(?:\.[0-9_]*)?$/;function s(e){var r,i,o=e.toString(16).toUpperCase();if(e<=255)r="x",i=2;else if(e<=65535)r="u",i=4;else{if(!(e<=4294967295))throw new n("code point within a string may not be greater than 0xFFFFFFFF");r="U",i=8}return"\\"+r+t.repeat("0",i-o.length)+o}function p(e){this.schema=e.schema||r,this.indent=Math.max(1,e.indent||2),this.noArrayIndent=e.noArrayIndent||!1,this.skipInvalid=e.skipInvalid||!1,this.flowLevel=t.isNothing(e.flowLevel)?-1:e.flowLevel,this.styleMap=function(e,t){if(null===t)return{};for(var n={},r=Object.keys(t),i=0,a=r.length;i<a;i+=1){var l=r[i],u=String(t[l]);"!!"===l.slice(0,2)&&(l="tag:yaml.org,2002:"+l.slice(2));var c=e.compiledTypeMap.fallback[l];c&&o.call(c.styleAliases,u)&&(u=c.styleAliases[u]),n[l]=u}return n}(this.schema,e.styles||null),this.sortKeys=e.sortKeys||!1,this.lineWidth=e.lineWidth||80,this.noRefs=e.noRefs||!1,this.noCompatMode=e.noCompatMode||!1,this.condenseFlow=e.condenseFlow||!1,this.quotingType='"'===e.quotingType?2:1,this.forceQuotes=e.forceQuotes||!1,this.replacer="function"==typeof e.replacer?e.replacer:null,this.implicitTypes=this.schema.compiledImplicit,this.explicitTypes=this.schema.compiledExplicit,this.tag=null,this.result="",this.duplicates=[],this.usedDuplicates=null}function f(e,n){for(var r=t.repeat(" ",n),i=0,o="",a=e.length;i<a;){var l=void 0,u=e.indexOf("\n",i);-1===u?(l=e.slice(i),i=a):(l=e.slice(i,u+1),i=u+1),l.length&&"\n"!==l&&(o+=r),o+=l}return o}function d(e,n){return"\n"+t.repeat(" ",e.indent*n)}function h(e){return 32===e||9===e}function g(e){return e>=32&&e<=126||e>=161&&e<=55295&&8232!==e&&8233!==e||e>=57344&&e<=65533&&e!==a||e>=65536&&e<=1114111}function m(e){return g(e)&&e!==a&&13!==e&&10!==e}function y(e,t,n){var r=m(e),i=r&&!h(e);return(n?r:r&&44!==e&&91!==e&&93!==e&&123!==e&&125!==e)&&35!==e&&!(58===t&&!i)||m(t)&&!h(t)&&35===e||58===t&&i}function v(e,t){var n,r=e.charCodeAt(t);return r>=55296&&r<=56319&&t+1<e.length&&(n=e.charCodeAt(t+1))>=56320&&n<=57343?1024*(r-55296)+n-56320+65536:r}function b(e){return/^\n* /.test(e)}function A(e,t,n,r,i,o,l,u){var c,s,p=0,f=null,d=!1,m=!1,A=-1!==r,k=-1,w=g(s=v(e,0))&&s!==a&&!h(s)&&45!==s&&63!==s&&58!==s&&44!==s&&91!==s&&93!==s&&123!==s&&125!==s&&35!==s&&38!==s&&42!==s&&33!==s&&124!==s&&61!==s&&62!==s&&39!==s&&34!==s&&37!==s&&64!==s&&96!==s&&function(e){return!h(e)&&58!==e}(v(e,e.length-1));if(t||l)for(c=0;c<e.length;p>=65536?c+=2:c++){if(!g(p=v(e,c)))return 5;w=w&&y(p,f,u),f=p}else{for(c=0;c<e.length;p>=65536?c+=2:c++){if(10===(p=v(e,c)))d=!0,A&&(m=m||c-k-1>r&&" "!==e[k+1],k=c);else if(!g(p))return 5;w=w&&y(p,f,u),f=p}m=m||A&&c-k-1>r&&" "!==e[k+1]}return d||m?n>9&&b(e)?5:l?2===o?5:2:m?4:3:!w||l||i(e)?2===o?5:2:1}function k(e,t,r,i,o){e.dump=function(){if(0===t.length)return 2===e.quotingType?'""':"''";if(!e.noCompatMode&&(-1!==u.indexOf(t)||c.test(t)))return 2===e.quotingType?'"'+t+'"':"'"+t+"'";var a=e.indent*Math.max(1,r),p=-1===e.lineWidth?-1:Math.max(Math.min(e.lineWidth,40),e.lineWidth-a),d=i||e.flowLevel>-1&&r>=e.flowLevel;switch(A(t,d,e.indent,p,function(t){return function(e,t){for(var n=0,r=e.implicitTypes.length;n<r;n+=1)if(e.implicitTypes[n].resolve(t))return!0;return!1}(e,t)},e.quotingType,e.forceQuotes&&!i,o)){case 1:return t;case 2:return"'"+t.replace(/'/g,"''")+"'";case 3:return"|"+w(t,e.indent)+x(f(t,a));case 4:return">"+w(t,e.indent)+x(f(function(e,t){var n,r,i=/(\n+)([^\n]*)/g,o=(l=e.indexOf("\n"),l=-1!==l?l:e.length,i.lastIndex=l,C(e.slice(0,l),t)),a="\n"===e[0]||" "===e[0];var l;for(;r=i.exec(e);){var u=r[1],c=r[2];n=" "===c[0],o+=u+(a||n||""===c?"":"\n")+C(c,t),a=n}return o}(t,p),a));case 5:return'"'+function(e){for(var t="",n=0,r=0;r<e.length;n>=65536?r+=2:r++){n=v(e,r);var i=l[n];!i&&g(n)?(t+=e[r],n>=65536&&(t+=e[r+1])):t+=i||s(n)}return t}(t)+'"';default:throw new n("impossible error: invalid scalar style")}}()}function w(e,t){var n=b(e)?String(t):"",r="\n"===e[e.length-1];return n+(r&&("\n"===e[e.length-2]||"\n"===e)?"+":r?"":"-")+"\n"}function x(e){return"\n"===e[e.length-1]?e.slice(0,-1):e}function C(e,t){if(""===e||" "===e[0])return e;for(var n,r,i=/ [^ ]/g,o=0,a=0,l=0,u="";n=i.exec(e);)(l=n.index)-o>t&&(r=a>o?a:l,u+="\n"+e.slice(o,r),o=r+1),a=l;return u+="\n",e.length-o>t&&a>o?u+=e.slice(o,a)+"\n"+e.slice(a+1):u+=e.slice(o),u.slice(1)}function S(e,t,n,r){for(var i="",o=e.tag,a=0,l=n.length;a<l;a+=1){var u=n[a];e.replacer&&(u=e.replacer.call(n,String(a),u)),(T(e,t+1,u,!0,!0,!1,!0)||void 0===u&&T(e,t+1,null,!0,!0,!1,!0))&&(r&&""===i||(i+=d(e,t)),e.dump&&10===e.dump.charCodeAt(0)?i+="-":i+="- ",i+=e.dump)}e.tag=o,e.dump=i||"[]"}function I(t,r,a){for(var l=a?t.explicitTypes:t.implicitTypes,u=0,c=l.length;u<c;u+=1){var s=l[u];if((s.instanceOf||s.predicate)&&(!s.instanceOf||"object"===e(r)&&r instanceof s.instanceOf)&&(!s.predicate||s.predicate(r))){if(a?s.multi&&s.representName?t.tag=s.representName(r):t.tag=s.tag:t.tag="?",s.represent){var p=t.styleMap[s.tag]||s.defaultStyle,f=void 0;if("[object Function]"===i.call(s.represent))f=s.represent(r,p);else{if(!o.call(s.represent,p))throw new n("!<"+s.tag+'> tag resolver accepts not "'+p+'" style');f=s.represent[p](r,p)}t.dump=f}return!0}}return!1}function T(e,t,r,o,a,l,u){e.tag=null,e.dump=r,I(e,r,!1)||I(e,r,!0);var c=i.call(e.dump),s=o;o&&(o=e.flowLevel<0||e.flowLevel>t);var p,f,h="[object Object]"===c||"[object Array]"===c;if(h&&(f=-1!==(p=e.duplicates.indexOf(r))),(null!==e.tag&&"?"!==e.tag||f||2!==e.indent&&t>0)&&(a=!1),f&&e.usedDuplicates[p])e.dump="*ref_"+p;else{if(h&&f&&!e.usedDuplicates[p]&&(e.usedDuplicates[p]=!0),"[object Object]"===c)o&&0!==Object.keys(e.dump).length?(!function(e,t,r,i){var o="",a=e.tag,l=Object.keys(r);if(!0===e.sortKeys)l.sort();else if("function"==typeof e.sortKeys)l.sort(e.sortKeys);else if(e.sortKeys)throw new n("sortKeys must be a boolean or a function");for(var u=0,c=l.length;u<c;u+=1){var s="";i&&""===o||(s+=d(e,t));var p=l[u],f=r[p];if(e.replacer&&(f=e.replacer.call(r,p,f)),T(e,t+1,p,!0,!0,!0)){var h=null!==e.tag&&"?"!==e.tag||e.dump&&e.dump.length>1024;h&&(e.dump&&10===e.dump.charCodeAt(0)?s+="?":s+="? "),s+=e.dump,h&&(s+=d(e,t)),T(e,t+1,f,!0,h)&&(e.dump&&10===e.dump.charCodeAt(0)?s+=":":s+=": ",o+=s+=e.dump)}}e.tag=a,e.dump=o||"{}"}(e,t,e.dump,a),f&&(e.dump="&ref_"+p+e.dump)):(!function(e,t,n){for(var r="",i=e.tag,o=Object.keys(n),a=0,l=o.length;a<l;a+=1){var u="";""!==r&&(u+=", "),e.condenseFlow&&(u+='"');var c=o[a],s=n[c];e.replacer&&(s=e.replacer.call(n,c,s)),T(e,t,c,!1,!1)&&(e.dump.length>1024&&(u+="? "),u+=e.dump+(e.condenseFlow?'"':"")+":"+(e.condenseFlow?"":" "),T(e,t,s,!1,!1)&&(r+=u+=e.dump))}e.tag=i,e.dump="{"+r+"}"}(e,t,e.dump),f&&(e.dump="&ref_"+p+" "+e.dump));else if("[object Array]"===c)o&&0!==e.dump.length?(e.noArrayIndent&&!u&&t>0?S(e,t-1,e.dump,a):S(e,t,e.dump,a),f&&(e.dump="&ref_"+p+e.dump)):(!function(e,t,n){for(var r="",i=e.tag,o=0,a=n.length;o<a;o+=1){var l=n[o];e.replacer&&(l=e.replacer.call(n,String(o),l)),(T(e,t,l,!1,!1)||void 0===l&&T(e,t,null,!1,!1))&&(""!==r&&(r+=","+(e.condenseFlow?"":" ")),r+=e.dump)}e.tag=i,e.dump="["+r+"]"}(e,t,e.dump),f&&(e.dump="&ref_"+p+" "+e.dump));else{if("[object String]"!==c){if("[object Undefined]"===c)return!1;if(e.skipInvalid)return!1;throw new n("unacceptable kind of an object to dump "+c)}"?"!==e.tag&&k(e,e.dump,t,l,s)}if(null!==e.tag&&"?"!==e.tag){var g=encodeURI("!"===e.tag[0]?e.tag.slice(1):e.tag).replace(/!/g,"%21");g="!"===e.tag[0]?"!"+g:"tag:yaml.org,2002:"===g.slice(0,18)?"!!"+g.slice(18):"!<"+g+">",e.dump=g+" "+e.dump}}return!0}function O(e,t){var n=[],r=[];j(e,n,r);for(var i=r.length,o=0;o<i;o+=1)t.duplicates.push(n[r[o]]);t.usedDuplicates=new Array(i)}function j(t,n,r){if(null!==t&&"object"===e(t)){var i=n.indexOf(t);if(-1!==i)-1===r.indexOf(i)&&r.push(i);else if(n.push(t),Array.isArray(t))for(var o=0,a=t.length;o<a;o+=1)j(t[o],n,r);else for(var l=Object.keys(t),u=0,c=l.length;u<c;u+=1)j(t[l[u]],n,r)}}return be.dump=function(e,t){var n=new p(t=t||{});n.noRefs||O(e,n);var r=e;return n.replacer&&(r=n.replacer.call({"":r},"",r)),T(n,0,r,!0,!0)?n.dump+"\n":""},be}var ke=t(function(){if(ve)return $;ve=1;var e=me(),t=Ae();function n(e,t){return function(){throw new Error("Function yaml."+e+" is removed in js-yaml 4. Use yaml."+t+" instead, which is now safe by default.")}}return $.Type=z(),$.Schema=Q(),$.FAILSAFE_SCHEMA=ne(),$.JSON_SCHEMA=le(),$.CORE_SCHEMA=ue(),$.DEFAULT_SCHEMA=ge(),$.load=e.load,$.loadAll=e.loadAll,$.dump=t.dump,$.YAMLException=J(),$.types={binary:pe(),float:ae(),map:te(),null:re(),pairs:de(),set:he(),timestamp:ce(),bool:ie(),int:oe(),merge:se(),omap:fe(),seq:ee(),str:X()},$.safeLoad=n("safeLoad","load"),$.safeLoadAll=n("safeLoadAll","loadAll"),$.safeDump=n("safeDump","dump"),$}()),we=ke.Type,xe=ke.Schema,Ce=ke.FAILSAFE_SCHEMA,Se=ke.JSON_SCHEMA,Ie=ke.CORE_SCHEMA,Te=ke.DEFAULT_SCHEMA,Oe=ke.load,je=ke.loadAll,Me=ke.dump,Fe=ke.YAMLException,Ee=ke.types,Ne=ke.safeLoad,Le=ke.safeLoadAll,_e=ke.safeDump;e.CORE_SCHEMA=Ie,e.DEFAULT_SCHEMA=Te,e.FAILSAFE_SCHEMA=Ce,e.JSON_SCHEMA=Se,e.Schema=xe,e.Type=we,e.YAMLException=Fe,e.default=ke,e.dump=Me,e.load=Oe,e.loadAll=je,e.safeDump=_e,e.safeLoad=Ne,e.safeLoadAll=Le,e.types=Ee,Object.defineProperty(e,"__esModule",{value:!0})});
+//# sourceMappingURL=js-yaml.min.js.map</script>
+<script>
+/* ==========================================================================
+   tagcheck engine (browser version). Mirrors the Python package:
+   har.py, ga4.py, logcat.py, plan.py, validate.py, inspector.py
+   Everything runs in this browser tab; nothing is uploaded anywhere.
+   ========================================================================== */
+"use strict";
+
+class CaptureError extends Error {}
+class PlanError extends Error {}
+
+/* ---------- shared constants (plan.py / validate.py / inspector.py) ---------- */
+const SENSITIVE_PARAMS = new Set(["token", "access_token", "id_token", "refresh_token", "auth", "session",
+  "sessionid", "password", "otp", "key", "api_key", "apikey", "msisdn"]);
+const MASK = "[REDACTED]";
+const AUTOMATIC_EVENTS = new Set(["page_view", "screen_view", "session_start", "first_visit", "first_open",
+  "user_engagement", "scroll", "click", "file_download", "form_start", "form_submit", "video_start",
+  "video_progress", "video_complete", "view_search_results", "app_remove", "app_update", "os_update",
+  "notification_receive", "notification_open", "notification_dismiss", "notification_foreground"]);
+const SOURCE_PLATFORMS = { "ga4-web": "web", "firebase-app": "android" };
+const SOURCE_LABELS = { "ga4-web": "GA4 web", "firebase-app": "Firebase app" };
+const TYPES = ["boolean", "integer", "number", "string"];
+const MAX_NAME = 40;
+const MAX_PARAMS = 25;
+const DUPLICATE_WINDOW_MS = 2000;
+const COMMON_SHARE = 0.8;
+const MAX_EXAMPLES = 3;
+const PLACEHOLDERS = new Set(["", "undefined", "null", "none", "nan", "(not set)", "[object object]"]);
+const CONSENT = { "1": "granted", "0": "denied", "-": "not set" };
+const IGNORED_PARAMS = new Set(["debug_mode"]);
+
+/* ---------- small helpers ---------- */
+const isNumber = (v) => typeof v === "number" && Number.isFinite(v);
+const repr = (v) => (isNumber(v) ? String(v) : `'${v}'`);                 // like Python repr()
+const pyList = (a) => `[${a.map(repr).join(", ")}]`;
+
+function newEvent(time, source, name, extra = {}) {
+  return { time, source, name, params: {}, user_properties: {}, items: [], measurement_id: "",
+           client_id: "", session_id: "", page: "", consent: {}, endpoint: "", ...extra };
+}
+
+/* ==========================================================================
+   har.py: read a HAR file, keep only what is needed, mask secrets
+   ========================================================================== */
+function maskPairs(pairs) {
+  return pairs.map(([k, v]) => [k, SENSITIVE_PARAMS.has(k.toLowerCase()) ? MASK : v]);
+}
+
+function loadHar(text) {
+  let data;
+  try { data = JSON.parse(text); }
+  catch { throw new CaptureError("The file is not valid JSON, so it can't be a HAR file."); }
+  const entries = data && data.log && data.log.entries;
+  if (!Array.isArray(entries)) throw new CaptureError("The file is JSON but not a HAR file (no log.entries).");
+
+  const requests = [];
+  for (const entry of entries) {
+    const req = entry.request || {};
+    let url;
+    try { url = new URL(req.url); } catch { continue; }
+    const query = maskPairs([...url.searchParams]);
+    url.search = new URLSearchParams(query).toString();
+    requests.push({
+      time: new Date(entry.startedDateTime),
+      method: (req.method || "GET").toUpperCase(),
+      url: url.toString(), host: url.hostname, path: url.pathname, query,
+      body: (req.postData && req.postData.text) || "",
+      status: (entry.response && entry.response.status) || 0,
+    });
+  }
+  return requests.sort((a, b) => a.time - b.time);
+}
+
+/* ==========================================================================
+   ga4.py: decode /g/collect hits (single and batched)
+   ========================================================================== */
+const ITEM_FIELDS = { id: "item_id", nm: "item_name", pr: "price", qt: "quantity", br: "item_brand",
+  ca: "item_category", c2: "item_category2", c3: "item_category3", c4: "item_category4",
+  c5: "item_category5", va: "item_variant", ln: "item_list_name", li: "item_list_id", lp: "index",
+  af: "affiliation", cp: "coupon", ds: "discount", lo: "location_id" };
+const NUMERIC_ITEM_FIELDS = new Set(["price", "quantity", "index", "discount"]);
+const TOP_LEVEL = { cu: "currency" };
+
+function toNumber(text) {
+  return /^\s*-?\d+(\.\d+)?([eE][-+]?\d+)?\s*$/.test(text) ? Number(text) : text;
+}
+
+const isGa4Hit = (r) => r.path.endsWith("/g/collect") && r.query.some(([k, v]) => k === "v" && v === "2");
+
+function decodeItem(text) {
+  const item = {}, custom = {};
+  for (const part of text.split("~")) {
+    if (part.length < 3) continue;
+    const code = part.slice(0, 2), value = part.slice(2);
+    if (code[0] === "k" && /\d/.test(code[1])) custom[code[1]] = value;
+    else if (code[0] === "v" && /\d/.test(code[1])) item[custom[code[1]] || code] = value;
+    else {
+      const key = ITEM_FIELDS[code] || code;
+      item[key] = NUMERIC_ITEM_FIELDS.has(key) ? toNumber(value) : value;
+    }
+  }
+  return item;
+}
+
+function ga4Event(req, pairs) {
+  const p = Object.fromEntries(pairs);                                   // later values win
+  const consent = {};
+  for (const k of ["gcs", "gcd"]) if (k in p) consent[k] = p[k];
+  const ev = newEvent(req.time, "ga4-web", p.en || "", {
+    measurement_id: p.tid || "", client_id: p.cid || "", session_id: p.sid || "",
+    page: p.dl || "", consent, endpoint: req.host,
+  });
+  for (const [key, value] of pairs) {
+    if (key.startsWith("ep.")) ev.params[key.slice(3)] = value;
+    else if (key.startsWith("epn.")) ev.params[key.slice(4)] = toNumber(value);
+    else if (key.startsWith("up.")) ev.user_properties[key.slice(3)] = value;
+    else if (key.startsWith("upn.")) ev.user_properties[key.slice(4)] = toNumber(value);
+    else if (key in TOP_LEVEL) ev.params[TOP_LEVEL[key]] = value;
+    else if (/^pr\d+$/.test(key)) ev.items.push(decodeItem(value));
+  }
+  return ev;
+}
+
+function decodeGa4(requests) {
+  const events = [];
+  for (const req of requests) {
+    if (!isGa4Hit(req)) continue;
+    const lines = req.body.split(/\r?\n/).filter((l) => l.trim());
+    const batches = lines.length
+      ? lines.map((l) => req.query.concat([...new URLSearchParams(l)]))
+      : [req.query];
+    for (const b of batches) {
+      const ev = ga4Event(req, b);
+      if (ev.name) events.push(ev);
+    }
+  }
+  return events;
+}
+
+/* ==========================================================================
+   logcat.py: Firebase events from Android verbose logging
+   ========================================================================== */
+const LC_TIME = /^(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})\.(\d{3})/;
+const LC_SERVICE = /Logging event: origin=([^,]+),name=([^,]+),params=Bundle\[\{(.*)\}\]\s*$/;
+const LC_FRONTEND = /Logging event \(FE\): ([^,]+), Bundle\[\{(.*)\}\]\s*$/;
+const LC_USER_PROP = /Setting user property(?: \(FE\))?: ([^,]+), (.*)$/;
+const LC_SHORT = /\(_[a-z0-9_]+\)/g;
+const LC_NESTED = /^Bundle\[\{(.*)\}\]$/;
+const SCREEN_KEYS = ["ga_screen", "firebase_screen"];
+const SCREEN_CLASS_KEYS = ["ga_screen_class", "firebase_screen_class"];
+
+const lcClean = (n) => n.replace(LC_SHORT, "").trim();
+
+function lcSplit(text) {                       // split on commas outside [ ] and { }
+  const parts = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "[" || ch === "{") depth++;
+    else if (ch === "]" || ch === "}") depth--;
+    else if (ch === "," && depth === 0) { parts.push(text.slice(start, i)); start = i + 1; }
+  }
+  parts.push(text.slice(start));
+  return parts.map((p) => p.trim()).filter(Boolean);
+}
+
+function lcValue(t) {
+  if (/^-?\d+$/.test(t)) return parseInt(t, 10);
+  if (/^-?\d+\.\d+(E-?\d+)?$/.test(t)) return parseFloat(t);
+  return t;
+}
+
+function lcBundle(text) {
+  const out = {};
+  for (const part of lcSplit(text)) {
+    const i = part.indexOf("=");
+    const k = i < 0 ? part : part.slice(0, i);
+    out[lcClean(k)] = i < 0 ? "" : part.slice(i + 1).trim();
+  }
+  return out;
+}
+
+function lcItems(raw) {
+  const items = [];
+  for (const part of lcSplit(raw.trim().slice(1, -1))) {
+    const m = part.match(LC_NESTED);
+    if (!m) continue;
+    const item = {};
+    for (const [k, v] of Object.entries(lcBundle(m[1]))) item[k] = lcValue(v);
+    items.push(item);
+  }
+  return items;
+}
+
+function lcEvent(time, name, paramsText, userProps) {
+  const raw = lcBundle(paramsText);
+  const ev = newEvent(time, "firebase-app", lcClean(name), { user_properties: { ...userProps } });
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === "items") ev.items = lcItems(v);
+    else if (SCREEN_KEYS.includes(k)) ev.page = v;
+    else if (k.startsWith("ga_") || k.startsWith("firebase_") || k.startsWith("_")) continue;
+    else ev.params[k] = lcValue(v);
+  }
+  if (!ev.page) ev.page = (SCREEN_CLASS_KEYS.map((k) => raw[k]).find(Boolean)) || "";
+  return ev;
+}
+
+function loadLogcat(text, year = new Date().getFullYear()) {
+  const service = [], frontend = [], userProps = {};
+  for (const line of text.split(/\r?\n/)) {
+    const t = line.match(LC_TIME);
+    if (!t) continue;
+    // logcat has no year or time zone: use this year and this computer's zone
+    const time = new Date(year, +t[1] - 1, +t[2], +t[3], +t[4], +t[5], +t[6]);
+    let m;
+    if ((m = line.match(LC_SERVICE))) service.push(lcEvent(time, m[2], m[3], userProps));
+    else if ((m = line.match(LC_FRONTEND))) frontend.push(lcEvent(time, m[1], m[2], userProps));
+    else if ((m = line.match(LC_USER_PROP))) userProps[lcClean(m[1])] = lcValue(m[2].trim());
+  }
+  // the same event is often logged twice (FE and service): keep one copy
+  return (service.length ? service : frontend).sort((a, b) => a.time - b.time);
+}
+
+/* ==========================================================================
+   capture.py: detect the file type and load its events
+   ========================================================================== */
+function loadCapture(name, text) {
+  const start = text.replace(/^[\ufeff\s]+/, "")[0];
+  if (start === "[") {
+    throw new CaptureError(`${name} looks like a Charles session file. In Charles, use ` +
+      "File → Export Session… → HTTP Archive (.har) and load that.");
+  }
+  if (start === "{") {
+    const requests = loadHar(text);
+    const events = decodeGa4(requests);
+    if (!events.length) {
+      throw new CaptureError(`${name} has ${requests.length} requests but no GA4 hits (/g/collect). ` +
+        "Start recording before the page loads.");
+    }
+    return { events, kind: "HAR" };
+  }
+  const events = loadLogcat(text);
+  if (!events.length) {
+    throw new CaptureError(`${name} has no Firebase events. Turn on verbose logging ` +
+      "(adb shell setprop log.tag.FA VERBOSE) and capture again.");
+  }
+  return { events, kind: "logcat" };
+}
+
+/* ==========================================================================
+   plan.py: load and check the YAML tracking plan
+   ========================================================================== */
+function loadPlan(text, fileName = "plan.yaml") {
+  let data;
+  try { data = jsyaml.load(text) || {}; }
+  catch (e) { throw new PlanError(`${fileName} is not valid YAML: ${e.reason || e.message}`); }
+  if (typeof data !== "object" || !data.events || typeof data.events !== "object" ||
+      !Object.keys(data.events).length) {
+    throw new PlanError(`${fileName}: no 'events' section found`);
+  }
+  const plan = { journey: data.journey || fileName.replace(/\.ya?ml$/i, ""), owner: data.owner || "",
+                 events: {}, warnings: [] };
+
+  for (const [name, specRaw] of Object.entries(data.events)) {
+    const spec = specRaw || {};
+    const parameters = {};
+    for (const [pname, pRaw] of Object.entries(spec.parameters || {})) {
+      const p = pRaw || {};
+      const type = p.type || "string";
+      if (!TYPES.includes(type)) {
+        throw new PlanError(`${name}.${pname}: unknown type '${type}' (use one of ${pyList(TYPES)})`);
+      }
+      let pattern = null;
+      if (p.pattern) {
+        try { pattern = new RegExp(`^(?:${p.pattern})$`); }
+        catch (e) { throw new PlanError(`${name}.${pname}: bad pattern '${p.pattern}': ${e.message}`); }
+      }
+      parameters[pname] = { name: pname, type, required: Boolean(p.required), allowed: p.allowed ?? null,
+        pattern, patternText: p.pattern || "", min: p.min ?? null, max: p.max ?? null,
+        description: p.description || "" };
+    }
+    plan.events[name] = { name, description: spec.description || "", trigger: spec.trigger || "",
+                          platforms: spec.platforms || [], parameters };
+
+    if (name.length > MAX_NAME) plan.warnings.push(`${name}: event name is over ${MAX_NAME} characters; GA4 will cut it off`);
+    if (Object.keys(parameters).length > MAX_PARAMS) plan.warnings.push(`${name}: ${Object.keys(parameters).length} parameters; GA4 allows ${MAX_PARAMS}`);
+    for (const p of Object.keys(parameters)) {
+      if (p.length > MAX_NAME) plan.warnings.push(`${name}.${p}: parameter name is over ${MAX_NAME} characters`);
+    }
+  }
+  return plan;
+}
+
+const expectedOn = (plan, platform) =>
+  Object.values(plan.events).filter((e) => !e.platforms.length || e.platforms.includes(platform));
+
+/* ==========================================================================
+   Site-wide parameters (inspector.py _common_params): shown once, not per row
+   ========================================================================== */
+function commonParams(events) {
+  if (new Set(events.map((e) => e.name)).size < 2) return {};
+  const seen = {};
+  for (const e of events) for (const [k, v] of Object.entries(e.params)) (seen[k] ||= []).push(String(v));
+  const common = {};
+  for (const [k, values] of Object.entries(seen)) {
+    if (values.length >= COMMON_SHARE * events.length && new Set(values).size === 1) common[k] = values[0];
+  }
+  return common;
+}
+
+const duplicateKey = (e) => JSON.stringify([e.source, e.name, e.page,
+  Object.entries(e.params).map(([k, v]) => [k, String(v)]).sort(), e.items.length]);
+const isDebug = (e) => ["true", "1"].includes(String(e.params.debug_mode ?? "").toLowerCase());
+
+/* ==========================================================================
+   validate.py: compare captured events with the plan
+   ========================================================================== */
+function checkValue(rule, value, lenient) {
+  const num = isNumber(value);
+  if (rule.type === "string") {
+    if (num && lenient) value = String(value);                    // logcat can't tell "25" from 25
+    else if (typeof value !== "string") return [["wrong_type", `sent as a number (${repr(value)}); the plan says text`]];
+  } else if (rule.type === "number" || rule.type === "integer") {
+    if (!num) return [["wrong_type", `sent as text (${repr(value)}); the plan says ${rule.type}`]];
+    if (rule.type === "integer" && !Number.isInteger(value)) return [["wrong_type", `${repr(value)} is not a whole number`]];
+  } else if (rule.type === "boolean") {
+    if (!["true", "false", "1", "0"].includes(String(value).toLowerCase())) return [["wrong_type", `${repr(value)} is not true/false`]];
+  }
+  const problems = [];
+  if (rule.allowed !== null && !rule.allowed.map(String).includes(String(value))) {
+    problems.push(["not_allowed", `${repr(value)} is not one of ${pyList(rule.allowed)}`]);
+  }
+  if (rule.pattern && !rule.pattern.test(String(value))) {
+    problems.push(["bad_format", `${repr(value)} does not match ${rule.patternText}`]);
+  }
+  if (num && (rule.type === "number" || rule.type === "integer")) {
+    if (rule.min !== null && value < rule.min) problems.push(["out_of_range", `${value} is below the minimum ${rule.min}`]);
+    if (rule.max !== null && value > rule.max) problems.push(["out_of_range", `${value} is above the maximum ${rule.max}`]);
+  }
+  return problems;
+}
+
+const finding = (severity, check, event, message, param = "", time = null) =>
+  ({ severity, check, event, message, param, time });
+
+function checkEvent(ev, rule, lenient, common) {
+  const found = [];
+  for (const [name, prule] of Object.entries(rule.parameters)) {
+    if (!(name in ev.params)) {
+      if (prule.required) found.push(finding("error", "missing_param", ev.name, `required parameter '${name}' was not sent`, name, ev.time));
+      continue;
+    }
+    for (const [check, msg] of checkValue(prule, ev.params[name], lenient)) {
+      found.push(finding("error", check, ev.name, `${name}: ${msg}`, name, ev.time));
+    }
+  }
+  for (const name of Object.keys(ev.params)) {
+    if (!(name in rule.parameters) && !IGNORED_PARAMS.has(name) && !(name in common)) {
+      found.push(finding("warning", "unplanned_param", ev.name, `parameter '${name}' is not in the plan`, name, ev.time));
+    }
+  }
+  return found;
+}
+
+function validate(events, plan, platform = null) {
+  platform ||= events.length ? (SOURCE_PLATFORMS[events[0].source] || "web") : "web";
+  const sorted = [...events].sort((a, b) => a.time - b.time);
+  const common = commonParams(sorted);
+  const coverage = new Map(expectedOn(plan, platform).map((r) => [r.name, { rule: r, fired: 0, failed: 0 }]));
+  const results = [], findings = [], lastSeen = new Map(), debug = [];
+
+  for (const ev of sorted) {
+    const lenient = ev.source === "firebase-app";
+    const rule = plan.events[ev.name];
+    const found = rule ? checkEvent(ev, rule, lenient, common) : [];
+    if (isDebug(ev)) debug.push(ev);
+
+    const key = duplicateKey(ev);
+    if (lastSeen.has(key) && ev.time - lastSeen.get(key) <= DUPLICATE_WINDOW_MS) {
+      found.push(finding("warning", "duplicate", ev.name, "identical event fired twice within 2 seconds (double tagging?)", "", ev.time));
+    }
+    lastSeen.set(key, ev.time);
+
+    let status;
+    if (rule) {
+      status = found.some((f) => f.severity === "error") ? "fail" : "pass";
+      const c = coverage.get(ev.name);
+      if (c) { c.fired++; if (status === "fail") c.failed++; }
+    } else if (AUTOMATIC_EVENTS.has(ev.name)) {
+      status = "automatic";
+    } else {
+      status = "unplanned";
+      let msg = "event is not in the tracking plan";
+      if (ev.name.length >= MAX_NAME) msg += `; its name is ${ev.name.length} characters, so GA4 has probably cut it off`;
+      found.push(finding("warning", "unexpected_event", ev.name, msg, "", ev.time));
+    }
+    results.push({ event: ev, status, findings: found });
+    findings.push(...found);
+  }
+  if (debug.length) {          // one warning for the whole capture, not one per event
+    findings.unshift(finding("warning", "debug_mode", debug[0].name,
+      `debug_mode is on in ${debug.length} of ${sorted.length} events; it must be off in production`, "debug_mode", debug[0].time));
+  }
+  const cov = [...coverage.values()].map((c) => ({ ...c, status: c.fired === 0 ? "missing" : c.failed ? "fail" : "pass" }));
+  for (const c of cov) {
+    if (c.status === "missing") {
+      findings.push(finding("error", "missing_event", c.rule.name, `planned for ${platform} but never fired: not built yet, or removed`));
+    }
+  }
+  const errors = findings.filter((f) => f.severity === "error");
+  const warnings = findings.filter((f) => f.severity === "warning");
+  return { plan, platform, results, coverage: cov, findings, errors, warnings, common, passed: errors.length === 0 };
+}
+
+/* ==========================================================================
+   inspector.py: what fires, no plan needed
+   ========================================================================== */
+const typeName = (v) => (isNumber(v) ? "number" : "text");
+
+function describeGcs(gcs) {
+  if (gcs.length !== 4 || !gcs.startsWith("G1")) return gcs;
+  return `ad_storage ${CONSENT[gcs[2]] || "?"}, analytics_storage ${CONSENT[gcs[3]] || "?"}`;
+}
+
+function inspectNotes(events) {
+  const notes = [], lastSeen = new Map(), debug = [];
+  for (const e of events) {
+    if (e.name.length >= MAX_NAME) notes.push({ event: e.name, message: `name is ${e.name.length} characters; GA4 cuts names at ${MAX_NAME}`, time: e.time });
+    if (isDebug(e)) debug.push(e);
+    for (const [k, v] of Object.entries(e.params)) {
+      if (typeof v === "string" && PLACEHOLDERS.has(v.trim().toLowerCase())) {
+        notes.push({ event: e.name, message: `${k} has a placeholder value ${repr(v)}`, time: e.time });
+      } else if (["value", "price", "tax", "shipping"].includes(k) && typeof v === "string" && isNumber(toNumber(v))) {
+        notes.push({ event: e.name, message: `${k} is sent as text (${repr(v)}); revenue needs a number`, time: e.time });
+      }
+    }
+    const key = duplicateKey(e);
+    if (lastSeen.has(key) && e.time - lastSeen.get(key) <= DUPLICATE_WINDOW_MS) {
+      notes.push({ event: e.name, message: "identical event fired twice within 2 seconds (double tagging?)", time: e.time });
+    }
+    lastSeen.set(key, e.time);
+  }
+  if (debug.length) {
+    notes.unshift({ event: debug[0].name, message: `debug_mode is on in ${debug.length} of ${events.length} events; it must be off in production`, time: debug[0].time });
+  }
+  return notes;
+}
+
+function countBy(values) {
+  const m = new Map();
+  for (const v of values) if (v) m.set(v, (m.get(v) || 0) + 1);
+  return m;
+}
+
+function inspectEvents(events) {
+  events = [...events].sort((a, b) => a.time - b.time);
+  const summaries = new Map(), userProps = {};
+  for (const e of events) {
+    if (!summaries.has(e.name)) summaries.set(e.name, { name: e.name, automatic: AUTOMATIC_EVENTS.has(e.name), count: 0, first: e.time, items: 0, params: new Map() });
+    const s = summaries.get(e.name);
+    s.count++;
+    s.items += e.items.length;
+    for (const [k, v] of Object.entries(e.params)) {
+      if (!s.params.has(k)) s.params.set(k, { name: k, seen: 0, types: new Set(), examples: [] });
+      const p = s.params.get(k);
+      p.seen++;
+      p.types.add(typeName(v));
+      if (!p.examples.includes(String(v)) && p.examples.length < MAX_EXAMPLES) p.examples.push(String(v));
+    }
+    for (const [k, v] of Object.entries(e.user_properties)) {
+      const list = (userProps[k] ||= []);
+      if (!list.includes(String(v))) list.push(String(v));
+    }
+  }
+  const ordered = [...summaries.values()].sort((a, b) => (a.automatic - b.automatic) || (a.first - b.first));
+  const common = commonParams(events);
+  return {
+    events, summaries: ordered, notes: inspectNotes(events), common,
+    sources: countBy(events.map((e) => e.source)),
+    measurementIds: countBy(events.map((e) => e.measurement_id)),
+    endpoints: countBy(events.map((e) => e.endpoint)),
+    consent: countBy(events.map((e) => e.consent.gcs)),
+    pages: countBy(events.map((e) => e.page)),
+    userProperties: userProps,
+    paramCount: new Set(ordered.flatMap((s) => [...s.params.keys()])).size,
+  };
+}
+</script>
+<script>
+/* Demo captures and plan: mock data for a fictional telecom site, safe to publish */
+const DEMO = {
+ "plan": {
+  "name": "recharge.yaml",
+  "text": "journey: Prepaid recharge\nowner: Self-care squad\n# Test plan for the recharge journey on web and app.\n\nevents:\n  view_recharge_plans:\n    description: Customer opened the list of recharge plans.\n    trigger: When the plan list has loaded.\n    platforms: [android, ios, web]\n    added_in: 1.0.0\n    parameters:\n      customer_type:\n        type: string\n        required: true\n        allowed: [prepaid, postpaid]\n\n  select_recharge_plan:\n    description: Customer chose a recharge plan.\n    trigger: Tap or click on a plan card.\n    platforms: [android, ios, web]\n    added_in: 1.0.0\n    parameters:\n      item_id:\n        type: string\n        required: true\n        pattern: \"^RCH-[0-9]{3}$\"\n        example: RCH-025\n      value:\n        type: number\n        required: true\n        min: 5\n        max: 1000\n      currency:\n        type: string\n        required: true\n        pattern: \"^[A-Z]{3}$\"\n        example: AED\n\n  add_payment_info:\n    description: Customer chose a payment method.\n    trigger: When the payment method is confirmed.\n    platforms: [android, ios, web]\n    added_in: 1.0.0\n    parameters:\n      payment_type:\n        type: string\n        required: true\n        allowed: [card, apple_pay, google_pay, wallet]\n\n  purchase:\n    description: Recharge payment succeeded.\n    trigger: When the success screen is shown.\n    platforms: [android, ios, web]\n    added_in: 1.0.0\n    parameters:\n      transaction_id:\n        type: string\n        required: true\n        pattern: \"^T[0-9]{8}$\"\n        example: T20261219\n      value:\n        type: number\n        required: true\n        min: 5\n        max: 1000\n      currency:\n        type: string\n        required: true\n        pattern: \"^[A-Z]{3}$\"\n        example: AED\n      payment_type:\n        type: string\n        required: false\n        allowed: [card, apple_pay, google_pay, wallet]\n"
+ },
+ "captures": [
+  {
+   "name": "recharge_web.har",
+   "text": "{\"log\":{\"version\":\"1.2\",\"creator\":{\"name\":\"tagcheck demo\",\"version\":\"1.0\"},\"pages\":[],\"entries\":[{\"startedDateTime\":\"2026-12-19T10:00:00.000Z\",\"time\":35,\"request\":{\"method\":\"GET\",\"url\":\"https://www.example-telecom.com/recharge\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":200,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:01.000Z\",\"time\":35,\"request\":{\"method\":\"POST\",\"url\":\"https://metrics.example-telecom.com/g/collect?v=2&tid=G-DEMO12345&cid=1234567890.1766138400&sid=1766138400&gcs=G111&gcd=13r3r3r3r5l1&dl=https%3A%2F%2Fwww.example-telecom.com%2Frecharge&dt=Recharge\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[],\"postData\":{\"mimeType\":\"text/plain;charset=UTF-8\",\"text\":\"en=page_view\\nen=view_recharge_plans&ep.customer_type=prepaid\"}},\"response\":{\"status\":204,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:02.000Z\",\"time\":35,\"request\":{\"method\":\"GET\",\"url\":\"https://www.example-telecom.com/api/recharge/plans?token=abc123&msisdn=000000000\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":200,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:08.000Z\",\"time\":35,\"request\":{\"method\":\"POST\",\"url\":\"https://metrics.example-telecom.com/g/collect?v=2&tid=G-DEMO12345&cid=1234567890.1766138400&sid=1766138400&gcs=G111&gcd=13r3r3r3r5l1&dl=https%3A%2F%2Fwww.example-telecom.com%2Frecharge&dt=Recharge&en=select_recharge_plan&ep.item_id=RCH-025&ep.value=25&cu=AED\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":204,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:15.000Z\",\"time\":35,\"request\":{\"method\":\"GET\",\"url\":\"https://www.example-telecom.com/recharge/payment\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":200,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:15.500Z\",\"time\":35,\"request\":{\"method\":\"POST\",\"url\":\"https://metrics.example-telecom.com/g/collect?v=2&tid=G-DEMO12345&cid=1234567890.1766138400&sid=1766138400&gcs=G111&gcd=13r3r3r3r5l1&dl=https%3A%2F%2Fwww.example-telecom.com%2Frecharge%2Fpayment&dt=Payment&en=page_view\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":204,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:20.000Z\",\"time\":35,\"request\":{\"method\":\"POST\",\"url\":\"https://metrics.example-telecom.com/g/collect?v=2&tid=G-DEMO12345&cid=1234567890.1766138400&sid=1766138400&gcs=G111&gcd=13r3r3r3r5l1&dl=https%3A%2F%2Fwww.example-telecom.com%2Frecharge%2Fpayment&dt=Payment&en=add_payment_info&ep.payment_type=credit_card\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":204,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:30.000Z\",\"time\":35,\"request\":{\"method\":\"GET\",\"url\":\"https://www.example-telecom.com/recharge/success\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":200,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:30.500Z\",\"time\":35,\"request\":{\"method\":\"POST\",\"url\":\"https://metrics.example-telecom.com/g/collect?v=2&tid=G-DEMO12345&cid=1234567890.1766138400&sid=1766138400&gcs=G111&gcd=13r3r3r3r5l1&dl=https%3A%2F%2Fwww.example-telecom.com%2Frecharge%2Fsuccess&dt=Recharge+successful&en=page_view\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":204,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:31.000Z\",\"time\":35,\"request\":{\"method\":\"POST\",\"url\":\"https://metrics.example-telecom.com/g/collect?v=2&tid=G-DEMO12345&cid=1234567890.1766138400&sid=1766138400&gcs=G111&gcd=13r3r3r3r5l1&dl=https%3A%2F%2Fwww.example-telecom.com%2Frecharge%2Fsuccess&dt=Recharge+successful&en=purchase&ep.transaction_id=T20261219&epn.value=25&cu=AED&ep.payment_type=card&pr1=idRCH-025~nmRecharge+25~pr25~qt1\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":204,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:31.400Z\",\"time\":35,\"request\":{\"method\":\"POST\",\"url\":\"https://metrics.example-telecom.com/g/collect?v=2&tid=G-DEMO12345&cid=1234567890.1766138400&sid=1766138400&gcs=G111&gcd=13r3r3r3r5l1&dl=https%3A%2F%2Fwww.example-telecom.com%2Frecharge%2Fsuccess&dt=Recharge+successful&en=purchase&ep.transaction_id=T20261219&epn.value=25&cu=AED&ep.payment_type=card&pr1=idRCH-025~nmRecharge+25~pr25~qt1\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":204,\"headers\":[],\"content\":{\"size\":0}}}]}}"
+  },
+  {
+   "name": "recharge_web_fixed.har",
+   "text": "{\"log\":{\"version\":\"1.2\",\"creator\":{\"name\":\"tagcheck demo\",\"version\":\"1.0\"},\"pages\":[],\"entries\":[{\"startedDateTime\":\"2026-12-19T10:00:00.000Z\",\"time\":35,\"request\":{\"method\":\"GET\",\"url\":\"https://www.example-telecom.com/recharge\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":200,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:01.000Z\",\"time\":35,\"request\":{\"method\":\"POST\",\"url\":\"https://metrics.example-telecom.com/g/collect?v=2&tid=G-DEMO12345&cid=1234567890.1766138400&sid=1766138400&gcs=G111&gcd=13r3r3r3r5l1&dl=https%3A%2F%2Fwww.example-telecom.com%2Frecharge&dt=Recharge\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[],\"postData\":{\"mimeType\":\"text/plain;charset=UTF-8\",\"text\":\"en=page_view\\nen=view_recharge_plans&ep.customer_type=prepaid\"}},\"response\":{\"status\":204,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:02.000Z\",\"time\":35,\"request\":{\"method\":\"GET\",\"url\":\"https://www.example-telecom.com/api/recharge/plans?token=abc123&msisdn=000000000\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":200,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:08.000Z\",\"time\":35,\"request\":{\"method\":\"POST\",\"url\":\"https://metrics.example-telecom.com/g/collect?v=2&tid=G-DEMO12345&cid=1234567890.1766138400&sid=1766138400&gcs=G111&gcd=13r3r3r3r5l1&dl=https%3A%2F%2Fwww.example-telecom.com%2Frecharge&dt=Recharge&en=select_recharge_plan&ep.item_id=RCH-025&epn.value=25&cu=AED\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":204,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:15.000Z\",\"time\":35,\"request\":{\"method\":\"GET\",\"url\":\"https://www.example-telecom.com/recharge/payment\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":200,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:15.500Z\",\"time\":35,\"request\":{\"method\":\"POST\",\"url\":\"https://metrics.example-telecom.com/g/collect?v=2&tid=G-DEMO12345&cid=1234567890.1766138400&sid=1766138400&gcs=G111&gcd=13r3r3r3r5l1&dl=https%3A%2F%2Fwww.example-telecom.com%2Frecharge%2Fpayment&dt=Payment&en=page_view\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":204,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:20.000Z\",\"time\":35,\"request\":{\"method\":\"POST\",\"url\":\"https://metrics.example-telecom.com/g/collect?v=2&tid=G-DEMO12345&cid=1234567890.1766138400&sid=1766138400&gcs=G111&gcd=13r3r3r3r5l1&dl=https%3A%2F%2Fwww.example-telecom.com%2Frecharge%2Fpayment&dt=Payment&en=add_payment_info&ep.payment_type=card\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":204,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:30.000Z\",\"time\":35,\"request\":{\"method\":\"GET\",\"url\":\"https://www.example-telecom.com/recharge/success\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":200,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:30.500Z\",\"time\":35,\"request\":{\"method\":\"POST\",\"url\":\"https://metrics.example-telecom.com/g/collect?v=2&tid=G-DEMO12345&cid=1234567890.1766138400&sid=1766138400&gcs=G111&gcd=13r3r3r3r5l1&dl=https%3A%2F%2Fwww.example-telecom.com%2Frecharge%2Fsuccess&dt=Recharge+successful&en=page_view\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":204,\"headers\":[],\"content\":{\"size\":0}}},{\"startedDateTime\":\"2026-12-19T10:00:31.000Z\",\"time\":35,\"request\":{\"method\":\"POST\",\"url\":\"https://metrics.example-telecom.com/g/collect?v=2&tid=G-DEMO12345&cid=1234567890.1766138400&sid=1766138400&gcs=G111&gcd=13r3r3r3r5l1&dl=https%3A%2F%2Fwww.example-telecom.com%2Frecharge%2Fsuccess&dt=Recharge+successful&en=purchase&ep.transaction_id=T20261219&epn.value=25&cu=AED&ep.payment_type=card&pr1=idRCH-025~nmRecharge+25~pr25~qt1\",\"httpVersion\":\"HTTP/2\",\"headers\":[{\"name\":\"Cookie\",\"value\":\"session=DEMO-SECRET\"}],\"cookies\":[{\"name\":\"session\",\"value\":\"DEMO-SECRET\"}],\"queryString\":[]},\"response\":{\"status\":204,\"headers\":[],\"content\":{\"size\":0}}}]}}"
+  },
+  {
+   "name": "recharge_android.log",
+   "text": "12-19 10:15:00.010  4321  4321 I FA      : App measurement initialized, version: 133000\n12-19 10:15:00.512  4321  4402 V FA-SVC  : Setting user property: customer_type, prepaid\n12-19 10:15:01.120  4321  4390 V FA      : Logging event (FE): screen_view(_vs), Bundle[{ga_event_origin(_o)=auto, ga_screen(_sn)=RechargePlans, ga_screen_class(_sc)=RechargeActivity}]\n12-19 10:15:01.180  4321  4402 V FA-SVC  : Logging event: origin=auto,name=screen_view(_vs),params=Bundle[{ga_event_origin(_o)=auto, ga_screen(_sn)=RechargePlans, ga_screen_class(_sc)=RechargeActivity}]\n12-19 10:15:01.240  4321  4402 V FA-SVC  : Logging event: origin=app,name=view_recharge_plans,params=Bundle[{ga_event_origin(_o)=app, ga_screen(_sn)=RechargePlans, customer_type=prepaid}]\n12-19 10:15:09.875  4321  4402 V FA-SVC  : Logging event: origin=app,name=select_recharge_plan,params=Bundle[{ga_event_origin(_o)=app, ga_screen(_sn)=RechargePlans, item_id=rch-25, value(_v)=25.0, currency(_c)=AED}]\n12-19 10:15:14.302  4321  4402 V FA-SVC  : Logging event: origin=auto,name=screen_view(_vs),params=Bundle[{ga_event_origin(_o)=auto, ga_screen(_sn)=Payment, ga_screen_class(_sc)=PaymentActivity}]\n12-19 10:15:31.660  4321  4402 V FA-SVC  : Logging event: origin=auto,name=screen_view(_vs),params=Bundle[{ga_event_origin(_o)=auto, ga_screen(_sn)=RechargeSuccess, ga_screen_class(_sc)=SuccessActivity}]\n12-19 10:15:31.702  4321  4402 V FA-SVC  : Logging event: origin=app,name=purchase,params=Bundle[{ga_event_origin(_o)=app, ga_screen(_sn)=RechargeSuccess, transaction_id=T20261219, value(_v)=25.0, payment_type=card, items=[Bundle[{item_id=RCH-025, item_name=Recharge 25, price=25.0, quantity=1}]]}]\n12-19 10:15:31.950  4321  4402 V FA-SVC  : Logging event: origin=app,name=recharge_done,params=Bundle[{ga_event_origin(_o)=app, ga_screen(_sn)=RechargeSuccess, amount=25}]\n"
+  }
+ ]
+};
+</script>
+<script>
+/* ==========================================================================
+   Page logic: file loading, the two report views, download and CSV export
+   ========================================================================== */
+"use strict";
+
+const ICONS = { pass: "✓", fail: "✗", missing: "!", unplanned: "?", automatic: "·", error: "✗", warning: "!" };
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clock = (d) => (d instanceof Date && !isNaN(d) ? d.toLocaleTimeString("en-GB") : "");
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const trunc = (s, n = 60) => (s.length > n ? s.slice(0, n - 3) + "..." : s);
+const chip = (status) => `<span class="chip s-${status}">${ICONS[status]} ${cap(status)}</span>`;
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+const state = { mode: "inspect", captures: [], plan: null, results: [], active: 0, generated: "" };
+
+/* ---------------------------------------------------------------- inputs */
+function setMode() {
+  state.mode = $("input[name=mode]:checked").value;
+  $("#plan-section").hidden = state.mode !== "test";
+  $("#run").textContent = state.mode === "test" ? "Test the tags" : "Show what fires";
+}
+
+async function addCaptures(files) {
+  for (const f of files) {
+    state.captures = state.captures.filter((c) => c.name !== f.name);
+    state.captures.push({ name: f.name, text: await f.text() });
+  }
+  showChosen();
+}
+
+async function setPlan(file) {
+  if (!file) return;
+  state.plan = { name: file.name, text: await file.text() };
+  $("#plan-chosen").textContent = "✓ " + file.name;
+}
+
+function showChosen() {
+  $("#chosen").innerHTML = state.captures.map((c, i) =>
+    `<span class="file">✓ ${esc(c.name)} <button type="button" data-remove="${i}" title="Remove">×</button></span>`).join("");
+}
+
+function wireDrop(zone, input, onFiles) {
+  input.addEventListener("change", () => { onFiles([...input.files]); input.value = ""; });
+  ["dragenter", "dragover"].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.remove("over"); }));
+  zone.addEventListener("drop", (e) => onFiles([...e.dataTransfer.files]));
+}
+
+function showError(msg) {
+  $("#error").hidden = !msg;
+  $("#error").textContent = msg ? "✗ " + msg : "";
+}
+
+/* ------------------------------------------------------------------- run */
+function run() {
+  showError("");
+  if (!state.captures.length) return showError("Choose at least one HAR or logcat file.");
+  let plan = null;
+  if (state.mode === "test") {
+    if (!state.plan) return showError("Choose a tracking plan (YAML) to test against.");
+    try { plan = loadPlan(state.plan.text, state.plan.name); }
+    catch (e) { return showError(e.message); }
+  }
+  state.results = state.captures.map((c) => {
+    try {
+      const { events, kind } = loadCapture(c.name, c.text);
+      return plan
+        ? { name: c.name, kind, validation: validate(events, plan) }
+        : { name: c.name, kind, inspection: inspectEvents(events) };
+    } catch (e) {
+      if (e instanceof CaptureError) return { name: c.name, error: e.message };
+      return { name: c.name, error: `Could not read this file: ${e.message}` };
+    }
+  });
+  state.active = 0;
+  state.generated = new Date().toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  renderResults();
+}
+
+/* --------------------------------------------------------------- reports */
+function overviewHtml() {
+  if (state.results.length < 2) return "";
+  const rows = state.results.map((r, i) => {
+    let result;
+    if (r.error) result = `<span class="chip s-error">✗ Could not read</span>`;
+    else if (r.validation) result = r.validation.passed ? chip("pass") : `${chip("fail")} ${plural(r.validation.errors.length, "error")}`;
+    else result = `${r.inspection.events.length} events · ${r.inspection.notes.length} worth a look`;
+    const platform = r.validation ? r.validation.platform : r.inspection ? [...r.inspection.sources.keys()].map((s) => SOURCE_LABELS[s]).join(", ") : "";
+    return `<tr><td><a href="#report-${i}" data-tab="${i}">${esc(r.name)}</a></td><td>${esc(r.kind || "-")}</td><td>${esc(platform)}</td><td>${result}</td></tr>`;
+  }).join("");
+  return `<h2>Files in this run</h2><table><thead><tr><th>File</th><th>Type</th><th>Platform</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function paramCodes(ev, common) {
+  const params = Object.entries(ev.params).filter(([k]) => !(k in common))
+    .map(([k, v]) => `<code>${esc(k)}=${esc(v)}</code>`).join("");
+  const items = ev.items.map((it) => `<code>item: ${esc(it.item_id ?? "")} ${esc(it.item_name ?? "")} ${esc(it.price ?? "")}</code>`).join("");
+  return params + items;
+}
+
+function timelineTools() {
+  return `<div class="toolbar"><input type="search" class="tl-search" placeholder="Filter by event, page or value">
+    <label><input type="checkbox" class="tl-auto"> Hide automatic events</label></div>`;
+}
+
+function validationHtml(r, i) {
+  const v = r.validation;
+  const c = { planned: v.coverage.length, pass: 0, fail: 0, missing: 0 };
+  v.coverage.forEach((x) => c[x.status]++);
+  const verdict = v.passed
+    ? `<div class="verdict s-pass">✓ Passed: every planned event fired correctly</div>`
+    : `<div class="verdict s-fail">✗ Failed: ${plural(v.errors.length, "error")} to fix</div>`;
+  const coverage = v.coverage.map((x) => {
+    const probs = v.findings.filter((f) => f.event === x.rule.name).map((f) => `<div class="issue ${f.severity}">${esc(f.message)}</div>`).join("") || "-";
+    return `<tr><td>${chip(x.status)}</td><td><code>${esc(x.rule.name)}</code><div class="meta">${esc(x.rule.description)}</div></td><td>${x.fired}</td><td>${probs}</td></tr>`;
+  }).join("");
+  const findings = v.findings.length
+    ? `<table><thead><tr><th>Severity</th><th>Check</th><th>Event</th><th>Time</th><th>Message</th></tr></thead><tbody>${
+        v.findings.map((f) => `<tr><td>${chip(f.severity)}</td><td><code>${esc(f.check)}</code></td><td class="nowrap"><code>${esc(f.event)}</code></td><td class="nowrap">${clock(f.time)}</td><td>${esc(f.message)}</td></tr>`).join("")
+      }</tbody></table>`
+    : `<p>No problems found.</p>`;
+  const timeline = v.results.map((x) => `<tr class="row-${x.status}"><td class="nowrap">${clock(x.event.time)}</td><td>${chip(x.status)}</td><td class="nowrap"><code>${esc(x.event.name)}</code></td><td>${esc(trunc(x.event.page))}</td><td class="params">${paramCodes(x.event, v.common)}${
+    x.findings.map((f) => `<div class="issue ${f.severity}">${ICONS[f.severity]} ${esc(f.message)}</div>`).join("")}</td></tr>`).join("");
+  const planWarnings = v.plan.warnings.length ? `<h2>Plan warnings</h2><ul>${v.plan.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : "";
+
+  return `<section class="report" id="report-${i}">
+    <h1>${esc(v.plan.journey)}: tag test</h1>
+    <div class="meta">Platform <b>${esc(v.platform)}</b> · Capture ${esc(r.name)} (${esc(r.kind)}) · Plan owner ${esc(v.plan.owner || "-")} · Generated ${esc(state.generated)}</div>
+    ${verdict}
+    <div class="tiles">
+      <div class="tile"><div class="n">${c.planned}</div><div class="l">Planned events</div></div>
+      <div class="tile"><div class="n">${c.pass}</div><div class="l">✓ Passed</div></div>
+      <div class="tile"><div class="n">${c.fail}</div><div class="l">✗ Failed</div></div>
+      <div class="tile"><div class="n">${c.missing}</div><div class="l">! Missing</div></div>
+      <div class="tile"><div class="n">${v.warnings.length}</div><div class="l">Warnings</div></div>
+      <div class="tile"><div class="n">${v.results.length}</div><div class="l">Events captured</div></div>
+    </div>
+    ${planWarnings}
+    <h2>Coverage: planned events</h2>
+    <table><thead><tr><th>Status</th><th>Event</th><th>Fired</th><th>Problems</th></tr></thead><tbody>${coverage}</tbody></table>
+    <h2>All findings (${v.findings.length})</h2>${findings}
+    <h2>Event timeline</h2>${timelineTools()}
+    <table class="timeline"><thead><tr><th>Time</th><th>Status</th><th>Event</th><th>Page / screen</th><th>Parameters</th></tr></thead><tbody>${timeline}</tbody></table>
+  </section>`;
+}
+
+function inspectionHtml(r, i) {
+  const x = r.inspection;
+  const list = (m, fmt) => [...m.entries()].map(([k, n]) => fmt(k, n)).join(" ");
+  const rows = [];
+  rows.push(`<tr><td>Source</td><td>${list(x.sources, (k, n) => `<code>${esc(SOURCE_LABELS[k] || k)}</code> ${n} events`)}</td></tr>`);
+  if (x.measurementIds.size) rows.push(`<tr><td>Measurement IDs</td><td>${list(x.measurementIds, (k, n) => `<code>${esc(k)}</code> ${n} events`)}${
+    x.measurementIds.size > 1 ? `<div class="issue warning">! More than one GA4 property receives data</div>` : ""}</td></tr>`);
+  if (x.endpoints.size) rows.push(`<tr><td>Sent to</td><td>${list(x.endpoints, (k, n) => `<code>${esc(k)}</code> ${n}`)}</td></tr>`);
+  if (x.consent.size) rows.push(`<tr><td>Consent Mode (gcs)</td><td>${[...x.consent.entries()].map(([g, n]) => `<div><code>${esc(g)}</code> ${esc(describeGcs(g))} · ${n} events</div>`).join("")}</td></tr>`);
+  if (Object.keys(x.common).length) rows.push(`<tr><td>Sent with every event</td><td>${Object.entries(x.common).map(([k, v]) => `<code>${esc(k)}=${esc(v)}</code>`).join(" ")}
+    <div class="meta">Site-wide settings from the GA4 configuration tag. Shown once here, not on every row.</div></td></tr>`);
+  if (Object.keys(x.userProperties).length) rows.push(`<tr><td>User properties</td><td>${Object.entries(x.userProperties).map(([k, v]) => `<code>${esc(k)}=${esc(v.join(", "))}</code>`).join(" ")}</td></tr>`);
+
+  const notes = x.notes.length ? `<h2>Worth a look (${x.notes.length})</h2><table><thead><tr><th>Time</th><th>Event</th><th>Note</th></tr></thead><tbody>${
+    x.notes.map((n) => `<tr><td class="nowrap">${clock(n.time)}</td><td class="nowrap"><code>${esc(n.event)}</code></td><td class="issue warning">! ${esc(n.message)}</td></tr>`).join("")}</tbody></table>` : "";
+
+  const summary = x.summaries.map((s) => {
+    const params = [...s.params.values()].filter((p) => !(p.name in x.common)).map((p) =>
+      `<span class="param"><code>${esc(p.name)}</code> <span class="t">${p.types.size > 1 ? `<span class="mixed">mixed types</span>` : [...p.types][0]} · ${p.seen}/${s.count} · ${esc(p.examples.join(", "))}</span></span>`).join("")
+      || `<span class="meta">no parameters</span>`;
+    const items = s.items ? `<span class="param"><code>items</code> <span class="t">${s.items} in total</span></span>` : "";
+    return `<tr><td><code>${esc(s.name)}</code>${s.automatic ? ` ${chip("automatic")}` : ""}</td><td>${s.count}</td><td>${clock(s.first)}</td><td>${params}${items}</td></tr>`;
+  }).join("");
+
+  const timeline = x.events.map((e) => `<tr class="${AUTOMATIC_EVENTS.has(e.name) ? "row-automatic" : ""}"><td class="nowrap">${clock(e.time)}</td><td class="nowrap"><code>${esc(e.name)}</code></td><td>${esc(trunc(e.page))}</td><td class="params">${paramCodes(e, x.common)}</td></tr>`).join("");
+  const first = x.events[0], last = x.events[x.events.length - 1];
+
+  return `<section class="report" id="report-${i}">
+    <h1>What fires: ${esc(r.name)} (${esc(r.kind)})</h1>
+    <div class="meta">${clock(first.time)} to ${clock(last.time)} · Generated ${esc(state.generated)} · No tracking plan used</div>
+    <div class="tiles">
+      <div class="tile"><div class="n">${x.events.length}</div><div class="l">Events captured</div></div>
+      <div class="tile"><div class="n">${x.summaries.length}</div><div class="l">Different events</div></div>
+      <div class="tile"><div class="n">${x.paramCount}</div><div class="l">Different parameters</div></div>
+      <div class="tile"><div class="n">${x.pages.size}</div><div class="l">Pages / screens</div></div>
+      <div class="tile"><div class="n">${x.notes.length}</div><div class="l">! Worth a look</div></div>
+    </div>
+    <h2>Tags detected</h2><table class="kv">${rows.join("")}</table>
+    ${notes}
+    <h2>Events and their parameters</h2>
+    <table><thead><tr><th>Event</th><th>Fired</th><th>First</th><th>Parameters (type · sent in · examples)</th></tr></thead><tbody>${summary}</tbody></table>
+    <h2>Timeline</h2>${timelineTools()}
+    <table class="timeline"><thead><tr><th>Time</th><th>Event</th><th>Page / screen</th><th>Parameters</th></tr></thead><tbody>${timeline}</tbody></table>
+  </section>`;
+}
+
+function fileReportHtml(r, i) {
+  if (r.error) return `<section class="report" id="report-${i}"><h1>${esc(r.name)}</h1><div class="verdict s-fail">✗ ${esc(r.error)}</div></section>`;
+  return r.validation ? validationHtml(r, i) : inspectionHtml(r, i);
+}
+
+function renderResults() {
+  const tabs = state.results.length > 1
+    ? `<div class="tabs">${state.results.map((r, i) => `<button type="button" class="tab${i === state.active ? " on" : ""}" data-tab="${i}">${esc(r.name)}</button>`).join("")}</div>` : "";
+  $("#results").innerHTML = `
+    <div class="results-bar">
+      <button type="button" class="link" id="again">← Start again</button>
+      <span class="spacer"></span>
+      <button type="button" class="secondary" id="download">Download report</button>
+      <button type="button" class="secondary" id="csv">Export CSV</button>
+    </div>
+    ${overviewHtml()}${tabs}
+    ${fileReportHtml(state.results[state.active], state.active)}`;
+  $("#setup").hidden = true;
+  $("#results").hidden = false;
+  window.scrollTo(0, 0);
+}
+
+/* Timeline filter. Also copied into downloaded reports, so it must stand alone. */
+function onTimelineFilter(e) {
+  if (!e.target.matches(".tl-search, .tl-auto")) return;
+  const report = e.target.closest(".report");
+  const q = report.querySelector(".tl-search").value.toLowerCase();
+  const hideAuto = report.querySelector(".tl-auto").checked;
+  report.querySelectorAll(".timeline tbody tr").forEach((row) => {
+    row.hidden = (hideAuto && row.classList.contains("row-automatic")) || (q !== "" && !row.textContent.toLowerCase().includes(q));
+  });
+}
+
+/* ---------------------------------------------------------------- export */
+function download(name, content, type) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const stamp = () => new Date().toISOString().slice(0, 16).replace("T", "_").replace(":", "");
+
+function downloadReport() {
+  const css = $("#report-css").textContent;
+  const overview = overviewHtml();
+  const body = (overview ? overview + "<hr>" : "") + state.results.map(fileReportHtml).join("<hr>");
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tagcheck report ${esc(state.generated)}</title><style>${css}</style></head><body><main>${body}
+<footer>Made with tagcheck. Cookies, headers and tokens were removed when the captures were loaded.</footer></main>
+<script>${onTimelineFilter.toString()}
+document.addEventListener("input", onTimelineFilter); document.addEventListener("change", onTimelineFilter);<\/script></body></html>`;
+  download(`tagcheck-report_${stamp()}.html`, html, "text/html");
+}
+
+function csvCell(value) {
+  let s = String(value ?? "");
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;          // stop Excel treating text as a formula
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+function exportCsv() {
+  const test = state.results.some((r) => r.validation);
+  const header = ["file", "time", "source", "event", "page_or_screen", "parameters", "items"].concat(test ? ["status", "problems"] : []);
+  const lines = [header.map(csvCell).join(",")];
+  for (const r of state.results) {
+    if (r.error) continue;
+    const rows = r.validation ? r.validation.results : r.inspection.events.map((event) => ({ event }));
+    for (const row of rows) {
+      const e = row.event;
+      const t = e.time;
+      const time = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")} ${clock(t)}`;
+      const cells = [r.name, time, SOURCE_LABELS[e.source] || e.source, e.name, e.page,
+        Object.entries(e.params).map(([k, v]) => `${k}=${v}`).join("; "),
+        e.items.map((it) => Object.entries(it).map(([k, v]) => `${k}=${v}`).join(" ")).join(" | ")];
+      if (test) cells.push(row.status || "", (row.findings || []).map((f) => f.message).join(" | "));
+      lines.push(cells.map(csvCell).join(","));
+    }
+  }
+  download(`tagcheck-events_${stamp()}.csv`, "\ufeff" + lines.join("\r\n"), "text/csv;charset=utf-8");
+}
+
+/* ------------------------------------------------------------------ demo */
+function loadDemo() {
+  state.captures = DEMO.captures.map((c) => ({ ...c }));
+  state.plan = { ...DEMO.plan };
+  $("#plan-chosen").textContent = "✓ " + DEMO.plan.name;
+  showChosen();
+  showError("");
+}
+
+/* ----------------------------------------------------------------- wiring */
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("input[name=mode]").forEach((r) => r.addEventListener("change", setMode));
+  setMode();
+  wireDrop($("#drop"), $("#capture"), addCaptures);
+  wireDrop($("#plan-drop"), $("#plan-file"), (files) => setPlan(files[0]));
+  $("#chosen").addEventListener("click", (e) => {
+    const i = e.target.dataset.remove;
+    if (i !== undefined) { state.captures.splice(+i, 1); showChosen(); }
+  });
+  $("#run").addEventListener("click", run);
+  $("#demo").addEventListener("click", loadDemo);
+  $("#results").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-tab]");
+    if (t) { e.preventDefault(); state.active = +t.dataset.tab; renderResults(); return; }
+    if (e.target.id === "again") { $("#results").hidden = true; $("#setup").hidden = false; }
+    if (e.target.id === "download") downloadReport();
+    if (e.target.id === "csv") exportCsv();
+  });
+  document.addEventListener("input", onTimelineFilter);
+  document.addEventListener("change", onTimelineFilter);
+});
+</script>
+</body>
+</html>

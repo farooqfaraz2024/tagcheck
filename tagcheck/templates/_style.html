@@ -1,0 +1,40 @@
+<style>
+  :root {
+    --ink: #1f2328; --muted: #656d76; --line: #d8dee4; --bg: #f6f8fa; --card: #fff;
+    --pass: #1a7f37; --pass-bg: #dafbe1;
+    --fail: #cf222e; --fail-bg: #ffebe9;
+    --warn: #9a6700; --warn-bg: #fff8c5;
+    --info: #57606a; --info-bg: #eaeef2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif;
+         color: var(--ink); background: var(--bg); }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 36px 0 12px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .verdict { display: inline-block; margin-top: 16px; padding: 6px 14px;
+             border-radius: 6px; font-weight: 600; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+           gap: 12px; margin-top: 20px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .tile .n { font-size: 28px; font-weight: 600; }
+  .tile .l { color: var(--muted); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card);
+          border: 1px solid var(--line); }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--bg); font-size: 13px; color: var(--muted); }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px;
+          font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .s-pass { background: var(--pass-bg); color: var(--pass); }
+  .s-fail, .s-missing, .s-error { background: var(--fail-bg); color: var(--fail); }
+  .s-unplanned, .s-warning { background: var(--warn-bg); color: var(--warn); }
+  .s-automatic { background: var(--info-bg); color: var(--info); }
+  code { font: 12px ui-monospace, Menlo, monospace; background: var(--bg);
+         padding: 1px 5px; border-radius: 4px; }
+  .params code { display: inline-block; margin: 0 4px 4px 0; }
+  .issue { font-size: 13px; color: var(--fail); }
+  .issue.warning { color: var(--warn); }
+  .toolbar { margin-bottom: 10px; color: var(--muted); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12px; }
+</style>

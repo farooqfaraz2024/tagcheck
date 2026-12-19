@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+# Let the tests import the tagcheck package from the project folder.
+pythonpath = ["."]
+testpaths = ["tests"]

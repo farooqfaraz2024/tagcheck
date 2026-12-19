@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What fires · {{ capture }}</title>
+{% include "_style.html" %}
+<style>
+  .kv td:first-child { width: 200px; color: var(--muted); }
+  .param { display: block; margin: 0 0 4px; }
+  .param .t { color: var(--muted); font-size: 12px; }
+  .mixed { color: var(--warn); font-weight: 600; }
+  input[type=search] { font: inherit; padding: 6px 10px; border: 1px solid var(--line);
+                       border-radius: 6px; width: 260px; margin-right: 16px; }
+</style>
+</head>
+<body>
+<main>
+  {% if back_link %}<p><a href="{{ back_link }}">← Inspect another file</a></p>{% endif %}
+  <h1>What fires: {{ capture }}</h1>
+  <div class="meta">
+    {% if i.events %}{{ i.events[0].time|clock }} to {{ i.events[-1].time|clock }} · {% endif %}
+    Generated {{ generated }} · No tracking plan used
+  </div>
+
+  <div class="tiles">
+    <div class="tile"><div class="n">{{ i.events|length }}</div><div class="l">Events captured</div></div>
+    <div class="tile"><div class="n">{{ i.summaries|length }}</div><div class="l">Different events</div></div>
+    <div class="tile"><div class="n">{{ i.param_count }}</div><div class="l">Different parameters</div></div>
+    <div class="tile"><div class="n">{{ i.pages|length }}</div><div class="l">Pages / screens</div></div>
+    <div class="tile"><div class="n">{{ i.notes|length }}</div><div class="l">! Worth a look</div></div>
+  </div>
+
+  <h2>Tags detected</h2>
+  <table class="kv">
+    <tr><td>Source</td><td>{% for s, n in i.sources.items() %}<code>{{ sources[s] or s }}</code> {{ n }} events &nbsp; {% endfor %}</td></tr>
+    {% if i.measurement_ids %}<tr><td>Measurement IDs</td><td>{% for m, n in i.measurement_ids.items() %}<code>{{ m }}</code> {{ n }} events &nbsp; {% endfor %}
+      {% if i.measurement_ids|length > 1 %}<div class="issue warning">! More than one GA4 property receives data</div>{% endif %}</td></tr>{% endif %}
+    {% if i.endpoints %}<tr><td>Sent to</td><td>{% for h, n in i.endpoints.items() %}<code>{{ h }}</code> {{ n }} &nbsp; {% endfor %}</td></tr>{% endif %}
+    {% if i.consent %}<tr><td>Consent Mode (gcs)</td><td>{% for g, n in i.consent.items() %}<div><code>{{ g }}</code> {{ gcs(g) }} · {{ n }} events</div>{% endfor %}</td></tr>{% endif %}
+    {% if i.common %}<tr><td>Sent with every event</td><td>{% for k, val in i.common.items() %}<code>{{ k }}={{ val }}</code> {% endfor %}
+    <div class="meta">Site-wide settings from the GA4 configuration tag. Shown once here, not on every row.</div></td></tr>{% endif %}
+    {% if i.user_properties %}<tr><td>User properties</td><td>{% for k, vals in i.user_properties.items() %}<code>{{ k }}={{ vals|join(", ") }}</code> {% endfor %}</td></tr>{% endif %}
+  </table>
+
+  {% if i.notes %}
+  <h2>Worth a look ({{ i.notes|length }})</h2>
+  <table>
+    <thead><tr><th>Time</th><th>Event</th><th>Note</th></tr></thead>
+    <tbody>
+    {% for n in i.notes %}
+      <tr><td>{{ n.time|clock }}</td><td><code>{{ n.event }}</code></td><td class="issue warning">! {{ n.message }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <h2>Events and their parameters</h2>
+  <table>
+    <thead><tr><th>Event</th><th>Fired</th><th>First</th><th>Parameters (type · sent in · examples)</th></tr></thead>
+    <tbody>
+    {% for s in i.summaries %}
+      <tr>
+        <td><code>{{ s.name }}</code>{% if s.automatic %} <span class="chip s-automatic">· automatic</span>{% endif %}</td>
+        <td>{{ s.count }}</td>
+        <td>{{ s.first|clock }}</td>
+        <td>
+          {% for p in s.params.values() if p.name not in i.common %}
+            <span class="param"><code>{{ p.name }}</code>
+              <span class="t">{% if p.types|length > 1 %}<span class="mixed">mixed types</span>{% else %}{{ p.types|first }}{% endif %}
+              · {{ p.seen }}/{{ s.count }} · {{ p.examples|join(", ") }}</span></span>
+          {% else %}<span class="meta">no parameters</span>{% endfor %}
+          {% if s.items %}<span class="param"><code>items</code> <span class="t">{{ s.items }} in total</span></span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Timeline</h2>
+  <div class="toolbar">
+    <input type="search" id="search" placeholder="Filter by event, page or value">
+    <label><input type="checkbox" id="hide-auto"> Hide automatic events</label>
+  </div>
+  <table id="timeline">
+    <thead><tr><th>Time</th><th>Event</th><th>Page / screen</th><th>Parameters</th></tr></thead>
+    <tbody>
+    {% for e in i.events %}
+      <tr class="{{ 'row-automatic' if e.name in automatic }}">
+        <td>{{ e.time|clock }}</td>
+        <td><code>{{ e.name }}</code></td>
+        <td>{{ e.page|truncate(60) }}</td>
+        <td class="params">
+          {% for k, val in e.params.items() if k not in i.common %}<code>{{ k }}={{ val }}</code>{% endfor %}
+          {% for item in e.items %}<code>item: {{ item.get("item_id", "") }} {{ item.get("item_name", "") }} {{ item.get("price", "") }}</code>{% endfor %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <footer>Made with tagcheck. Cookies, headers and tokens are removed when a capture is loaded.</footer>
+</main>
+<script>
+  const rows = document.querySelectorAll("#timeline tbody tr");
+  const search = document.getElementById("search");
+  const hideAuto = document.getElementById("hide-auto");
+  function filter() {
+    const q = search.value.toLowerCase();
+    rows.forEach((row) => {
+      const auto = hideAuto.checked && row.classList.contains("row-automatic");
+      row.hidden = auto || (q && !row.textContent.toLowerCase().includes(q));
+    });
+  }
+  search.addEventListener("input", filter);
+  hideAuto.addEventListener("change", filter);
+</script>
+</body>
+</html>
